@@ -112,6 +112,14 @@ export function parseWhen(input, now = new Date()) {
   scan(`${B}(mỗi tuần|hằng tuần|hàng tuần|every week|weekly)${E}`, () => { repeat = 'weekly'; });
   scan(`${B}(mỗi tháng|hằng tháng|hàng tháng|every month|monthly)${E}`, () => { repeat = 'monthly'; });
 
+  // ---- lead time: "nhắc mình trước 15 phút", "30 minutes before" -----------
+  let leadMs = 0;
+  scan(`${B}(?:trước|sớm hơn|before)\\s*${NUM}\\s*(phút|tiếng|minutes?|mins?|hours?)${E}|${B}${NUM}\\s*(phút|tiếng|minutes?|mins?|hours?)\\s*(?:trước|before|early|sớm)${E}`, (m) => {
+    const n = toNum(m[1] || m[3]); const unit = m[2] || m[4];
+    if (n == null) return false;
+    leadMs = n * (/phút|min/.test(unit) ? 1 : 60) * 60000;
+  });
+
   // ---- relative durations (must run before clock times: "2 giờ nữa") ------
   scan(`${B}(?:trong|sau|in|after)?\\s*${NUM}\\s*(phút|tiếng|giờ|minutes?|mins?|hours?|hrs?)\\s*(nữa|later|from now)?${E}`, (m) => {
     const hasLead = /^(trong|sau|in|after)/.test(m[0].trim());
@@ -326,6 +334,8 @@ export function parseWhen(input, now = new Date()) {
       else date = d;
     }
   }
+
+  if (date && leadMs && relativeMs == null) date = new Date(date.getTime() - leadMs);
 
   // ---- strip matched spans (plus a connector right before them) ----------
   const spans = used.slice().sort((a, b) => a[0] - b[0]);

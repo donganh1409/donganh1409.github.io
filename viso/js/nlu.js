@@ -17,12 +17,38 @@ export function detectLang(text, fallback = 'vi') {
 }
 
 const has = (re, s) => re.test(s);
+
+// ---------------------------------------------------------------------------
+// Casual speech → something the intent layer can read. People talk to ViSO the
+// way they talk to a colleague: "ê mai nhớ ping Khang nha", "quăng đoạn này vô
+// ghi chú luận văn giùm", "rep lại là ok anh". None of that should need a script.
+const W_ = '\\p{L}\\p{N}';
+const wb = (src) => new RegExp(`(?<![${W_}])(?:${src})(?![${W_}])`, 'giu');
+const LEAD_FILLERS = /^(?:(?:ê|ê này|à|à mà|à quên|ừ|ừm|ờ|ơ|uhm|ủa|này|nè|hey|hey there|hi|ok|okay|so|um|uh|well|oh|mà|thì|viso|hey viso|ok viso|này viso|viso ơi)[\s,!.:;-]+)+/iu;
+const POLITE_LEAD = /^(?:(?:can|could|would|will) you(?: please)?|please|pls|làm ơn|(?:giúp|giùm|dùm) (?:tôi|tui|mình|em|tao|tớ)|bạn (?:có thể|ơi)(?: giúp)?|cho (?:tôi|tui|mình|em) hỏi)[\s,]+/iu;
+const TRAIL = /[\s,]*(?:nha|nhé|nhá|nhen|nghen|nè|đi|giùm|dùm|giúp|hộ|với|giùm (?:tôi|tui|mình|em)|giúp (?:tôi|tui|mình|em)|please|pls|thanks|thank you|cảm ơn|cám ơn|nhỉ|ha|hen)[\s!.]*$/iu;
+export function casual(text) {
+  let t = (text || '').normalize('NFC').trim();
+  for (let i = 0; i < 3; i++) { const b = t; t = t.replace(LEAD_FILLERS, '').replace(POLITE_LEAD, ''); if (t === b) break; }
+  t = t.replace(wb('tui|tao|tớ'), 'tôi');
+  t = t.replace(wb('giùm|dùm'), 'giúp');
+  t = t.replace(wb('rep lại|rep|reply lại|rì ?ply|phản hồi lại|trả lời lại'), 'trả lời');
+  t = t.replace(wb('(?:quăng|ném|thả|bỏ|đẩy|nhét|cất)( (?:cái|đoạn|chỗ|phần|hình|ảnh|bảng|email|mail|trang) ?(?:này|đó|kia)| nó)? (?:vô|vào)'), (m, obj) => `lưu${obj || ' cái này'} vào`);
+  t = t.replace(wb('vô'), 'vào');
+  t = t.replace(/^(?:ghi lại|note lại|ghi giúp|ghi nhanh|ghi|note|take note|jot down|write down|make a note)\s*(?:giúp\s*)?(?:cho\s+tôi|cho\s+mình|for me|giúp)?\s*(?:là|rằng|that|:)\s*/iu, 'ghi chú: ');
+  t = t.replace(/^(?:thôi khỏi|thôi bỏ đi|thôi không cần|khỏi đi|khỏi|bỏ đi|nah|nope|forget about it)\s*[.!]?$/iu, 'thôi');
+  for (let i = 0; i < 2; i++) t = t.replace(TRAIL, '');
+  return t.trim();
+}
 const B = '(?<![\\p{L}\\p{N}])';
 const E = '(?![\\p{L}\\p{N}])';
 const rx = (src) => new RegExp(src, 'iu');
 
 const CUE = {
-  cancel: rx(`^\\s*(thôi|hủy|huỷ|bỏ qua|không có gì|cancel|never ?mind|stop|forget it|dừng lại)\\s*[.!]?\\s*$`),
+  cancel: rx(`^\\s*(thôi|hủy|huỷ|bỏ qua|không có gì|cancel|never ?mind|stop|forget it|dừng lại|thôi nha|thôi được rồi)\\s*[.!]?\\s*$`),
+  tell: rx(`^(?:nói với|nói cho|bảo|nhắn(?: cho| với)?|báo(?: cho| với)?|tell|let|message|text|email|mail(?: cho)?)\\s+(.+?)\\s+(?:là|rằng|that|know that|know|biết là)\\s+(.+)$`),
+  tellEn: rx(`^(?:tell|message|text)\\s+((?:\\p{Lu}\\p{L}*\\s?){1,3})\\s+(.+)$`),
+  done: rx(`^(?:xong|đã xong|làm xong|done(?: with)?|finished|hoàn thành)\\s+(?:vụ|việc|cái|phần|task)?\\s*(.+?)(?:\\s+rồi)?$|^(?:vụ|việc|cái|phần)?\\s*(.+?)\\s+(?:xong rồi|đã xong|done|is done)$`),
   hide: rx(`^\\s*(ẩn đi|ẩn|đi ngủ đi|go away|hide|close|đóng lại)\\s*[.!]?\\s*$`),
   langEn: rx(`${B}(speak english|switch to english|in english|nói tiếng anh|chuyển sang tiếng anh|dùng tiếng anh)${E}`),
   langVi: rx(`${B}(speak vietnamese|switch to vietnamese|in vietnamese|nói tiếng việt|chuyển sang tiếng việt|dùng tiếng việt)${E}`),
@@ -33,18 +59,18 @@ const CUE = {
   greet: rx(`^\\s*(xin chào|chào|hello|hi|hey|alo|chào bạn|good morning|good afternoon|good evening)(\\s+(viso|bạn|you|there))?\\s*[!.]*\\s*$`),
   thanks: rx(`^\\s*(cảm ơn|cám ơn|thanks|thank you|thank u|tks|thx)(\\s+\\p{L}+){0,3}\\s*[!.]*\\s*$`),
   draft: rx(`${B}(soạn|viết thư|viết mail|viết email|viết trả lời|viết phản hồi|trả lời|phản hồi|hồi âm|reply|draft|respond|write back|write a reply|write an email|answer (him|her|them|this))${E}`),
-  send: rx(`${B}(gửi luôn|gửi đi|send it|send now|and send|rồi gửi)${E}`),
-  remind: rx(`${B}(nhắc|remind|reminder|đừng để (tôi|mình|em|anh) quên|don'?t let me forget|báo thức|set an alarm|alarm)${E}`),
+  send: rx(`${B}(gửi luôn|gửi ngay|rồi gửi đi|rồi gửi luôn|send it now|send now|send right away|and send( it)?\\s*$)${E}`),
+  remind: rx(`${B}(nhắc|remind|reminder|đừng để (tôi|mình|em|anh) quên|đừng quên|don'?t let me forget|don'?t forget|báo thức|set an alarm|alarm|nhớ (ping|gọi|gửi|nộp|làm|hỏi|mua|check|kiểm tra|trả lời|đi|uống|mang|đóng|chuyển|xem|đọc|báo|nhắn|email|mail|họp|đặt|book|in|ký|review|sửa|update|cập nhật))${E}`),
   deictic: rx(`${B}(cái này|đoạn này|chỗ này|phần này|hình này|ảnh này|biểu đồ này|bảng này|trang này|email này|mail này|thư này|tin nhắn này|cái đó|đoạn đó|this|that|these|it)${E}`),
-  saveVerb: rx(`${B}(lưu|lưu lại|save|add|thêm|bỏ|đưa|cho|put|pin|ghim|clip|keep|giữ)${E}`),
-  note: rx(`${B}(ý tưởng|ghi chú|ghi lại|ghi nhớ|note|take a note|jot|idea|remember that|nhớ giúp|nhớ hộ|nhớ là|lưu lại ý|capture)${E}`),
+  saveVerb: rx(`${B}(lưu|lưu lại|save|add|thêm|đưa|put|pin|ghim|clip|keep|giữ|stash|store)${E}`),
+  note: rx(`${B}(ý tưởng|ghi chú|ghi lại|ghi nhớ|note|take a note|jot|jot down|write down|idea|remember that|nhớ giúp|nhớ hộ|nhớ là|lưu lại ý|capture)${E}`),
   task: rx(`${B}(thêm việc|việc cần làm|tạo việc|tạo task|thêm task|add (a )?task|to-?do|todo|việc phải làm|i need to|i have to|i must|tôi cần|mình cần|tôi phải|mình phải)${E}`),
-  calendar: rx(`${B}(lịch|schedule|agenda|calendar|cuộc họp|họp gì|có họp|meetings?|rảnh|free|bận|busy|có hẹn|appointments?)${E}`),
+  calendar: rx(`${B}(lịch|schedule|agenda|calendar|cuộc họp|họp gì|có họp|meetings?|rảnh|free|bận|busy|kẹt|vướng|có hẹn|appointments?|anything on|have anything|got anything|plans?)${E}`),
   email: rx(`${B}(email|e-mail|mail|thư|inbox|hộp thư)${E}`),
   emailQuery: rx(`${B}(chưa đọc|unread|mới|new|tóm tắt|summari[sz]e|check|kiểm tra|đọc|read|có gì|any)${E}`),
   driveFind: rx(`${B}(tìm|find|search|mở|open|look for|lấy)${E}.*${B}(file|tệp|tài liệu|document|doc|docs|slide|slides|sheet|bảng tính|drive|pdf|folder|thư mục)${E}`),
   driveSave: rx(`${B}(lưu|save|export|đẩy|upload|đưa)${E}.*${B}(lên|to|vào|into|onto)\\s+(google )?drive${E}`),
-  memory: rx(`${B}(hồi nãy|lúc nãy|vừa rồi|vừa nãy|đã lưu|đã ghi|đã nhờ|what did i|did i save|did i note|what was|what were|nhắc (tôi|mình) gì|nhắc gì|có ghi chú nào|tìm ghi chú|tìm lại|search (my )?notes|find (my )?notes?|my notes (about|on)|ghi chú về|notes about|anything about|có gì về|deadline (là|is) (ngày|khi) nào)${E}`),
+  memory: rx(`${B}(hồi nãy|lúc nãy|vừa rồi|vừa nãy|hồi sáng|hồi trưa|hồi chiều|hồi tối|lúc sáng|hôm qua|earlier today|this morning|đã lưu|đã ghi|đã nhờ|tôi lưu|tôi ghi|tôi note|what did i|did i save|did i note|what was|what were|nhắc (tôi|mình) gì|nhắc gì|có ghi chú nào|tìm ghi chú|tìm lại|search (my )?notes|find (my )?notes?|my notes (about|on)|ghi chú về|notes about|anything about|có gì về|deadline (là|is) (ngày|khi) nào)${E}`),
   screen: rx(`${B}(màn hình|on (my|the) screen|cái này là gì|đây là gì|what is this|what's this|explain|giải thích|tóm tắt|summari[sz]e|dịch|translate|đọc giúp|read this|what does (this|it) say)${E}`),
   complete: rx(`${B}(xong|đã xong|hoàn thành|done|finished|mark .* (done|complete)|đánh dấu .* xong|tick)${E}`),
   schedule: rx(`${B}(đặt lịch|lên lịch|xếp lịch|đặt hẹn|hẹn gặp|hẹn|book|schedule|set up a (meeting|call)|arrange a (meeting|call)|plan a (meeting|call|lunch))${E}`),
@@ -116,6 +142,7 @@ function reminderText(raw, lang) {
   t = t.replace(/^(hey |ok |này |ê )?(viso[,]?\s*)/i, '');
   t = t.replace(rx(`^(please |làm ơn |nhớ |hãy )?(nhắc|remind)\\s*(lại\\s*)?(tôi|mình|em|anh|me|tui|tao)?\\s*(là|rằng|that|to|về|about|việc|để)?\\s*`), '');
   t = t.replace(rx(`^(set (a |an )?(reminder|alarm)( for| to)?|đặt (lời )?nhắc( nhở)?( là| để)?|đừng để (tôi|mình) quên( là)?|don'?t let me forget( to)?)\\s*`), '');
+  t = t.replace(rx(`^(đừng quên|don'?t forget( to)?|nhớ|nhớ là)\\s+`), '');
   t = t.replace(/^(to|phải|cần)\s+/i, '');
   t = t.replace(/[\s,]*(nhé|nha|nhá|với|giùm|giúp|hộ|please|đi)\s*[.!]?$/iu, '');
   return cap(t.trim().replace(/[.!]+$/, ''));
@@ -124,7 +151,7 @@ function reminderText(raw, lang) {
 function noteText(raw) {
   let t = raw;
   t = t.replace(rx(`^(hey |ok |này )?(viso[,]?\\s*)`), '');
-  t = t.replace(rx(`^(please |làm ơn |hãy )?(lưu|save|ghi|note|take a note|jot down|capture|remember|nhớ)\\s*(lại|giúp|hộ|down)?\\s*(tôi|mình|me)?\\s*(this |cái |một |an |a |the )?(ý tưởng|idea|ghi chú|note|là|rằng|that)?\\s*[:,-]?\\s*(là|rằng|that)?\\s*`), '');
+  t = t.replace(rx(`^(please |làm ơn |hãy )?(ghi chú|lưu|save|ghi|note|take a note|jot down|capture|remember|nhớ)\\s*(lại|giúp|hộ|down)?\\s*(tôi|mình|me)?\\s*(this |cái |một |an |a |the )?(ý tưởng|idea|ghi chú|note|là|rằng|that)?\\s*[:,-]?\\s*(là|rằng|that)?\\s*`), '');
   t = t.replace(/[\s,]*(nhé|nha|với|giùm|giúp|hộ|please)\s*[.!]?$/iu, '');
   return cap(t.trim().replace(/[.!]+$/, ''));
 }
@@ -177,7 +204,7 @@ function calendarRange(text, now) {
  */
 export function parseCommand(text, ctx = {}) {
   const now = ctx.now || new Date();
-  const raw = (text || '').normalize('NFC').trim().replace(/^(hey|ok|này|ê|alo|hi)\s+viso[,!.]?\s*/i, '').replace(/^viso\s+ơi[,!.]?\s*/i, '');
+  const raw = casual((text || '').normalize('NFC').trim().replace(/^(hey|ok|này|ê|alo|hi)\s+viso[,!.]?\s*/i, '').replace(/^viso\s+ơi[,!.]?\s*/i, ''));
   const lang = detectLang(raw, ctx.uiLang || 'vi');
   const low = raw.toLowerCase();
   const out = (actions) => ({ lang, actions, source: 'local' });
@@ -199,6 +226,12 @@ export function parseCommand(text, ctx = {}) {
     if (w.date) return out([{ type: 'reschedule_last', due: localISO(w.date) }]);
   }
 
+  // An explicit "note: …" is a note, even if it mentions "nhớ hỏi…" inside
+  if (/^ghi chú\s*:/i.test(raw)) {
+    const body = raw.replace(/^ghi chú\s*:\s*/i, '').replace(/^(là|rằng|that)\s+/i, '');
+    return out([{ type: 'note', text: cap(body), collection: extractCollection(body, lang), useContext: false }]);
+  }
+
   // --- Teach a shortcut: "khi tôi nói LMS thì mở lms.hcmut.edu.vn" -----------
   { const t = raw.match(CUE.teach); if (t) return out([{ type: 'teach_alias', alias: t[3].replace(/^["“']|["”']$/g, '').trim(), target: t[6].trim() }]); }
 
@@ -213,7 +246,7 @@ export function parseCommand(text, ctx = {}) {
 
   // Memory questions win over cue words inside them ("hồi nãy tôi nhờ bạn nhắc gì?")
   if (has(CUE.memory, low) && (has(CUE.question, low) || /\?\s*$|nhỉ|nhở|ấy\s*$/.test(low))) {
-    const q = stripCues(raw, ['hồi nãy', 'lúc nãy', 'vừa rồi', 'vừa nãy', 'tôi', 'mình', 'đã', 'nhờ bạn', 'bạn', 'nhắc', 'lưu', 'ghi', 'gì', 'về', 'what did i', 'did i', 'save', 'note', 'about', 'ấy nhỉ', 'nhỉ', 'nhờ', 'có', 'không', 'làm', 'ấy', 'search', 'find', 'my', 'notes?', 'ghi chú', 'tìm', 'lại', 'nào', 'what was', 'anything', 'is', 'the', 'ask(ed)? you to', 'remind me']).replace(/[?]/g, '').trim();
+    const q = stripCues(raw, ['hồi nãy', 'lúc nãy', 'vừa rồi', 'vừa nãy', 'hồi sáng', 'hồi trưa', 'hồi chiều', 'hồi tối', 'lúc sáng', 'hôm qua', 'earlier today', 'this morning', 'cái gì', 'cái', 'tôi', 'mình', 'đã', 'nhờ bạn', 'bạn', 'nhắc', 'lưu', 'ghi', 'gì', 'về', 'what did i', 'did i', 'save', 'note', 'about', 'ấy nhỉ', 'nhỉ', 'nhờ', 'có', 'không', 'làm', 'ấy', 'search', 'find', 'my', 'notes?', 'ghi chú', 'tìm', 'lại', 'nào', 'what was', 'anything', 'is', 'the', 'ask(ed)? you to', 'remind me']).replace(/[?]/g, '').trim();
     return out([{ type: 'query_memory', query: q, aboutReminders: /nhắc|remind/.test(low) }]);
   }
 
@@ -231,7 +264,22 @@ export function parseCommand(text, ctx = {}) {
         all.push(a);
       }
     }
-    if (all.length) return out(all);
+    // only a real multi-command if every part was understood on its own;
+    // "cái này hay nè, lưu lại giúp tôi" is one thought, not two
+    const guessed = all.some((a) => a.inferred);
+    if (all.length && !guessed) return out(all);
+  }
+
+  // --- "Nói với chị Lan là…" / "tell Minh Anh I agree…" → a message draft -------
+  {
+    const tm = raw.match(CUE.tell) || raw.match(new RegExp('^(?:tell|message|text)\\s+((?:\\p{Lu}\\p{L}*\\s?){1,3}?)\\s+(?=(?:I|I\'m|I\'ll|we|that|we\'re|it|thanks|ok|sure|yes|no)\\b)(.+)$', 'u'));
+    if (tm && !has(CUE.remind, low)) return out([{ type: 'draft', instruction: tm[2].trim(), to: tm[1].trim(), send: has(CUE.send, low) }]);
+  }
+
+  // --- "Xong vụ test Orb rồi" → tick it off ------------------------------------
+  {
+    const dm = raw.match(CUE.done);
+    if (dm && !has(CUE.remind, low) && raw.split(/\s+/).length <= 10) return out([{ type: 'complete_task', match: (dm[1] || dm[2] || '').replace(/\s+rồi$/, '').trim() }]);
   }
 
   // --- Morning brief ------------------------------------------------------------
@@ -313,7 +361,9 @@ export function parseCommand(text, ctx = {}) {
   // --- Use case 1: reminder ---------------------------------------------------
   if (has(CUE.remind, low)) {
     const w = parseWhen(raw, now);
-    const body = reminderText(w.text || raw, lang);
+    let body = reminderText(w.text || raw, lang);
+    const tail = body.match(rx(`^(.+?)[,;]?\\s*(?:nhắc|remind)\\s*(?:tôi|mình|me|em)?\\s*$`));
+    if (tail) body = cap(tail[1].trim());
     const useContext = has(CUE.deictic, low) || !body || body.split(/\s+/).length <= 3;
     const a = { type: 'reminder', text: body || (lang === 'vi' ? 'Xem lại cái này' : 'Follow up on this'), due: w.date ? localISO(w.date) : null, repeat: w.repeat, useContext, timeKnown: w.hasTime };
     if (!w.date || !w.hasTime) return out([{ type: 'clarify', ask: 'time', pending: a, day: w.date ? localISO(w.date) : null }]);
@@ -379,7 +429,9 @@ export function parseCommand(text, ctx = {}) {
   // A sentence with a time in it and no cue is almost always a reminder/commitment
   const w = parseWhen(raw, now);
   if (w.date && w.text && w.text.split(/\s+/).length >= 2) {
-    return out([{ type: 'reminder', text: cap(w.text), due: localISO(w.date), repeat: w.repeat, useContext: false, inferred: true }]);
+    const body = w.text.replace(/^(nhớ|phải|cần|tôi phải|tôi cần|mình phải)\s+/i, '');
+    if (/^(phải|cần|tôi phải|tôi cần|mình phải|mình cần|must|need to|have to)\s/i.test(w.text)) return out([{ type: 'task', text: cap(body), due: localISO(w.date), person: extractPerson(body), inferred: true }]);
+    return out([{ type: 'reminder', text: cap(body), due: localISO(w.date), repeat: w.repeat, useContext: false, timeKnown: w.hasTime, inferred: true }]);
   }
   // Default, like the extension: keep it as a note rather than lose it.
   return out([{ type: 'note', text: cap(raw.replace(/[.!]+$/, '')), collection: null, inferred: true }]);
