@@ -65,7 +65,7 @@ export function renderChrome() {
   $('modeDesktop').classList.toggle('on', s.mode === 'desktop');
   const pill = (el, on, txt) => { el.classList.toggle('on', !!on); el.innerHTML = `<span class="dot"></span>${esc(txt)}`; };
   pill($('pillScreen'), H.screenOn?.(), H.screenOn?.() ? L('Đang thấy màn hình', 'Seeing screen') : L('Chia sẻ màn hình', 'Share screen'));
-  pill($('pillGoogle'), s.googleConnected, s.googleConnected ? 'Google ✓' : L('Kết nối Google', 'Connect Google'));
+  pill($('pillGoogle'), s.googleConnected, s.googleConnected ? 'Google' : L('Kết nối Google', 'Connect Google'));
   pill($('pillAI'), aiReady(), aiReady() ? `AI · ${PROVIDERS[s.aiProvider].label.split(' ').pop()}` : L('AI: trên máy', 'AI: on-device'));
   if (refs.langToggle) refs.langToggle.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === s.voiceLang));
 }
@@ -75,8 +75,7 @@ function buildPanel() {
   const p = $('panel');
   p.innerHTML = `
     <div class="p-head">
-      <img src="assets/logo.png" alt="" class="p-logo">
-      <div class="p-title"><b>ViSO</b><div class="sub" id="pSub"></div></div>
+      <div class="p-title">ViSO</div>
       <div class="lang-toggle" id="langToggle"><button data-l="vi">VI</button><button data-l="en">EN</button></div>
       <button class="icon-btn" id="pPip">${I.pip}</button>
       <button class="icon-btn" id="pSettings">${I.gear}</button>
@@ -84,23 +83,22 @@ function buildPanel() {
     </div>
     <div class="p-scroll" id="pScroll">
       <div class="greet" id="greet"></div>
-      <div id="talk"></div>
-      <div id="ctx"></div>
-      <div id="insights" class="cards"></div>
+      <div class="group" id="talk"></div>
+      <div class="group" id="ctx"></div>
+      <div class="group ins" id="insights"></div>
       <div class="tabs" id="tabs"></div>
-      <div id="tabBody"></div>
+      <div class="tab-body" id="tabBody"></div>
     </div>
     <div class="composer" id="composer">
       <div class="at-menu" id="atMenu" hidden></div>
-      <div class="comp-row">
+      <div class="comp-row" id="compRow">
         <span class="comp-kind" id="compKind" hidden></span>
         <textarea class="comp-input" id="input" rows="1"></textarea>
-        <button class="comp-btn" id="send" title="Enter">${I.send}</button>
+        <button class="comp-btn send" id="send" title="Enter">${I.arrowUp}</button>
         <button class="comp-btn mic" id="mic">${I.mic}</button>
       </div>
-      <div class="comp-hint" id="compHint"></div>
     </div>`;
-  for (const id of ['pSub', 'langToggle', 'pPip', 'pSettings', 'pClose', 'pScroll', 'greet', 'talk', 'ctx', 'insights', 'tabs', 'tabBody', 'composer', 'atMenu', 'compKind', 'input', 'send', 'mic', 'compHint']) refs[id] = p.querySelector('#' + id);
+  for (const id of ['langToggle', 'pPip', 'pSettings', 'pClose', 'pScroll', 'greet', 'talk', 'ctx', 'insights', 'tabs', 'tabBody', 'composer', 'compRow', 'atMenu', 'compKind', 'input', 'send', 'mic']) refs[id] = p.querySelector('#' + id);
   refs.langToggle.addEventListener('click', (e) => { const l = e.target.dataset.l; if (l) { saveSettings({ voiceLang: l, uiLang: l }); setLang(l); rerenderAll(); H.langChanged?.(l); } });
   refs.pPip.addEventListener('click', () => H.popOut());
   refs.pSettings.addEventListener('click', () => openSettings());
@@ -108,7 +106,7 @@ function buildPanel() {
   refs.mic.addEventListener('click', () => H.talk());
   refs.send.addEventListener('click', submitComposer);
   const inp = refs.input;
-  inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; atMenuCheck(); });
+  inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; refs.compRow.classList.toggle('has-text', !!inp.value.trim()); atMenuCheck(); });
   inp.addEventListener('keydown', (e) => {
     if (!refs.atMenu.hidden) {
       const btns = [...refs.atMenu.querySelectorAll('button')]; let i = btns.findIndex((b) => b.classList.contains('sel'));
@@ -123,9 +121,7 @@ function buildPanel() {
 }
 
 export function rerenderAll() {
-  refs.input.placeholder = L('Nói hoặc gõ điều bạn cần…', 'Say or type what you need…');
-  refs.compHint.innerHTML = `<span><kbd>${hotkeyLabel()}</kbd> ${L('nói', 'talk')}</span><span><kbd>@</kbd> ${L('loại', 'type')}</span><span><kbd>Esc</kbd> ${L('đóng', 'close')}</span>`;
-  refs.pSub.textContent = L('Đồng nghiệp ở mép màn hình', 'Your coworker at the edge');
+  refs.input.placeholder = L('Nhập điều bạn cần', 'Type what you need');
   refs.pPip.title = L('Nổi trên mọi cửa sổ', 'Float above all windows');
   refs.pSettings.title = L('Cài đặt', 'Settings');
   refs.pClose.title = L('Thu gọn vào mép', 'Tuck into the edge');
@@ -135,9 +131,7 @@ export function rerenderAll() {
 }
 
 function renderGreeting() {
-  refs.greet.innerHTML = `<h2>${esc(greeting(state.settings.name))}</h2><div class="date">${esc(fmtDate(new Date()))} · ${esc(fmtTime(new Date()))}</div><div class="stats" id="stats"></div>`;
-  refs.stats = refs.greet.querySelector('#stats');
-  renderStats();
+  refs.greet.innerHTML = `<div class="date">${esc(fmtDate(new Date()))}</div><h2>${esc(greeting(state.settings.name))}</h2>`;
 }
 function renderStats() {
   if (!refs.stats) return;
@@ -147,20 +141,17 @@ function renderStats() {
 
 export function renderTalk(live = false) {
   const s = state.settings;
-  refs.talk.innerHTML = `<div class="talk">
-      <button class="talk-orb ${live ? 'live' : ''}" id="talkOrb" aria-label="${esc(L('Nói với ViSO', 'Talk to ViSO'))}"></button>
-      <div class="talk-text"><b>${live ? L('Mình đang nghe…', 'Listening…') : L('Nói điều bạn cần', 'Say what you need')}</b>
-        <div class="hint">${sttSupported ? `${L('Nhấn', 'Press')} <kbd>${hotkeyLabel()}</kbd> ${L('hoặc bấm Orb', 'or tap the Orb')}` : L('Trình duyệt này chưa hỗ trợ giọng nói — dùng Chrome/Edge, hoặc gõ bên dưới.', 'This browser has no speech input — use Chrome/Edge, or type below.')}</div>
-        <div class="talk-row">
-          <span class="switch ${s.handsFree ? 'on' : ''}" id="swWake" role="switch" aria-checked="${s.handsFree}" tabindex="0"><span class="sw"></span>${L('Rảnh tay: “Hey ViSO”', 'Hands-free: “Hey ViSO”')}</span>
-          <span class="switch ${s.speakReplies ? 'on' : ''}" id="swSpeak" role="switch" aria-checked="${s.speakReplies}" tabindex="0"><span class="sw"></span>${L('ViSO nói lại', 'Spoken replies')}</span>
-        </div>
-      </div>
-    </div>`;
+  const hint = sttSupported ? `${hotkeyLabel()} ${L('hoặc chạm để nói', 'or tap to talk')}` : L('Trình duyệt này chưa nghe được — dùng Chrome hoặc Edge, hoặc gõ bên dưới', 'No speech input here — use Chrome or Edge, or type below');
+  refs.talk.innerHTML = `
+    <button class="li talk-li" id="talkOrb" aria-label="${esc(L('Nói với ViSO', 'Talk to ViSO'))}">
+      <span class="orb-mark ${live ? 'live' : ''}"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></span>
+      <span class="li-main"><span class="li-t" style="display:block">${live ? L('Đang nghe…', 'Listening…') : L('Nói điều bạn cần', 'Say what you need')}</span><span class="li-s" style="display:block">${esc(hint)}</span></span>
+    </button>
+    <div class="li"><span class="li-ico">${I.waveform}</span><span class="li-main"><span class="li-t" style="display:block">${L('Rảnh tay', 'Hands-free')}</span><span class="li-s" style="display:block">${L('Nói “Hey ViSO” từ bất kỳ đâu', 'Say “Hey ViSO” from anywhere')}</span></span>
+      <span class="switch ${s.handsFree ? 'on' : ''}" id="swWake" role="switch" aria-checked="${s.handsFree}" aria-label="${esc(L('Rảnh tay', 'Hands-free'))}" tabindex="0"><span class="sw"></span></span></div>`;
   refs.talk.querySelector('#talkOrb').addEventListener('click', () => H.talk());
   const sw = (id, key, after) => { const el = refs.talk.querySelector(id); const f = () => { saveSettings({ [key]: !state.settings[key] }); el.classList.toggle('on', state.settings[key]); el.setAttribute('aria-checked', state.settings[key]); after && after(state.settings[key]); }; el.addEventListener('click', f); el.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); f(); } }); };
   sw('#swWake', 'handsFree', (v) => H.setHandsFree(v));
-  sw('#swSpeak', 'speakReplies');
 }
 
 export function renderContext() {
@@ -173,7 +164,7 @@ export function renderContext() {
   else if (snap.private) { icon = I.lock; val = L('Màn hình riêng tư — ViSO không đọc', 'Private screen — ViSO is not reading it'); }
   else if (snap.mode === 'none') { val = L('Chưa thấy gì — chia sẻ màn hình hoặc dùng Không gian thử', 'Nothing yet — share your screen or use the Workspace'); }
   else val = contextLabel(snap, lang) || snap.title;
-  refs.ctx.innerHTML = `<div class="ctx ${snap.private ? 'private' : ''}"><span class="ctx-icon">${icon}</span><div class="ctx-main"><div class="ctx-label">${esc(L('ViSO đang thấy', 'ViSO sees'))}</div><div class="ctx-val" title="${esc(val)}">${esc(val)}</div></div>
+  refs.ctx.innerHTML = `<div class="li ${snap.private ? 'private' : ''}"><span class="li-ico">${icon}</span><div class="li-main"><div class="li-s" style="margin:0">${esc(L('Đang xem', 'Looking at'))}</div><div class="li-t" title="${esc(val)}">${esc(val)}</div></div>
     <button class="icon-btn" id="ctxRegion" title="${esc(L('Khoanh vùng “cái này”', 'Draw around “this”'))}">${I.region}</button>
     <button class="icon-btn ${paused ? 'on' : ''}" id="ctxPause" title="${esc(paused ? L('Bật lại', 'Resume') : L('Tạm dừng đọc ngữ cảnh', 'Pause context'))}">${paused ? I.eyeOff : I.eye}</button></div>`;
   refs.ctx.querySelector('#ctxPause').addEventListener('click', () => { saveSettings({ contextPaused: !state.settings.contextPaused }); renderContext(); });
@@ -185,7 +176,7 @@ function scheduleInsights() {
   clearTimeout(insightTimer);
   insightTimer = setTimeout(async () => {
     const list = await insights(snapshot(), getLang());
-    refs.insights.innerHTML = list.map((x, i) => `<div class="insight ${x.kind}">${x.kind === 'warn' ? I.alert : I.spark}<span>${esc(x.text)}</span>${x.command ? `<button class="ia" data-i="${i}">${L('Làm', 'Do it')}</button>` : ''}</div>`).join('');
+    refs.insights.innerHTML = list.map((x, i) => `<div class="li ${x.kind}"><span class="i-dot"></span><span class="li-main"><span class="li-t" style="display:block">${esc(x.text)}</span></span>${x.command ? `<button class="ia" data-i="${i}">${L('Làm', 'Do it')}</button>` : ''}</div>`).join('');
     refs.insights.querySelectorAll('.ia').forEach((b) => b.addEventListener('click', () => H.command(list[+b.dataset.i].command, { source: 'typed' })));
   }, 350);
 }
@@ -200,7 +191,7 @@ function renderTabs() {
     notes: state.items.filter((x) => x.kind === 'note' || x.kind === 'clip').length,
   };
   const T = [['duet', L('Trò chuyện', 'Duet'), ''], ['today', L('Hôm nay', 'Today'), counts.today], ['tasks', L('Việc', 'To-dos'), counts.tasks], ['notes', L('Ghi chú', 'Notes'), counts.notes]];
-  refs.tabs.innerHTML = T.map(([id, label, n]) => `<button data-t="${id}" class="${tab === id ? 'on' : ''}">${esc(label)}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
+  refs.tabs.innerHTML = `<div class="seg">${T.map(([id, label, n]) => `<button data-t="${id}" class="${tab === id ? 'on' : ''}">${esc(label)}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
   refs.tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.t; renderLibrary(); }));
 }
 
@@ -210,15 +201,13 @@ export function renderLibrary() {
   const body = refs.tabBody;
   if (tab === 'duet') {
     const snap = snapshot();
-    const sug = suggestionsFor(snap.env, getLang()).slice(0, 4);
-    const learned = sug.some((s) => s.learned);
-    body.innerHTML = `<div class="section-t"><span>${esc(L('Gợi ý cho', 'Suggested for'))} ${esc((ENV[snap.env] || ENV.unknown)[getLang()])}</span>${learned ? `<span class="learned">★ ${esc(L('đã học từ thói quen của bạn', 'learned from your habits'))}</span>` : ''}</div>
-      <div class="chips" id="sugChips">${sug.map((s, i) => `<button class="chip ${s.learned ? 'star' : ''}" data-i="${i}">${esc(s.text)}</button>`).join('')}</div>
-      <div class="section-t" style="margin-top:6px"><span>${esc(L('Trò chuyện', 'Conversation'))}</span></div>
+    const sug = suggestionsFor(snap.env, getLang()).slice(0, 3);
+    body.innerHTML = `<div class="section-t"><span>${esc(L('Thử nói', 'Try saying'))}</span></div>
+      <div class="group sugs" id="sugChips">${sug.map((s, i) => `<button class="li sug" data-i="${i}"><span class="li-main"><span class="li-t" style="display:block">${esc(s.text)}</span></span>${s.learned ? `<span class="sug-tag">${esc(L('Hay dùng', 'Frequent'))}</span>` : ''}</button>`).join('')}</div>
       <div class="convo" id="convo"></div>`;
-    body.querySelectorAll('#sugChips .chip').forEach((b) => b.addEventListener('click', () => H.command(sug[+b.dataset.i].text, { source: 'typed' })));
+    body.querySelectorAll('#sugChips .sug').forEach((b) => b.addEventListener('click', () => H.command(sug[+b.dataset.i].text, { source: 'typed' })));
     const c = body.querySelector('#convo');
-    if (!convoNodes.length) c.innerHTML = `<div class="empty">${L('Bôi đen hoặc khoanh vùng thứ bạn đang xem, rồi nói. Ví dụ: “Lưu đoạn này vào ghi chú luận văn”.', 'Highlight or draw around what you see, then speak. e.g. “Save this to my thesis notes”.')}</div>`;
+    if (!convoNodes.length) c.innerHTML = `<div class="empty">${L('Bôi đen hoặc khoanh vùng thứ bạn đang xem rồi nói, hoặc chọn một câu ở trên.', 'Highlight or draw around what you see and speak, or pick a line above.')}</div>`;
     convoNodes.slice(-24).forEach((n) => c.appendChild(n));
     refs.convo = c;
     requestAnimationFrame(() => { refs.pScroll.scrollTop = refs.pScroll.scrollHeight; });
@@ -228,7 +217,7 @@ export function renderLibrary() {
   if (filterQ) { const q = filterQ.toLowerCase(); items = items.filter((x) => (x.text + ' ' + (x.collection || '') + ' ' + (x.source?.label || '')).toLowerCase().includes(q)); }
   let html = `<div class="search">${I.search}<input id="libSearch" placeholder="${esc(L('Tìm trong bộ nhớ ViSO…', 'Search ViSO memory…'))}" value="${esc(filterQ)}"></div>`;
   if (tab === 'today') {
-    html += `<div id="briefBox" class="cards"><div class="empty">${L('Đang gom lịch hôm nay…', 'Gathering today…')}</div></div>`;
+    html += `<div id="briefBox" class="tab-body"><div class="empty">${L('Đang gom lịch hôm nay…', 'Gathering today…')}</div></div>`;
   } else if (tab === 'tasks') {
     const rem = items.filter((x) => x.kind === 'reminder').sort((a, b) => (a.done - b.done) || (new Date(a.due || 8.64e15) - new Date(b.due || 8.64e15)));
     const tasks = items.filter((x) => x.kind === 'task');
@@ -253,16 +242,16 @@ async function fillBrief(box) {
   const b = await buildBrief();
   const evs = b.events.map((e) => `<div class="card"><span class="c-ico">${I.cal}</span><div class="c-main"><div class="c-text">${esc(e.title)}</div><div class="c-meta"><span>${esc(e.allDay ? L('Cả ngày', 'All day') : fmtTime(e.start))}</span>${e.source === 'google' ? '<span>Google</span>' : e.source === 'demo' ? `<span>${L('lịch demo', 'demo calendar')}</span>` : ''}</div></div>${e.link ? `<a class="icon-btn" href="${esc(e.link)}" target="_blank" rel="noopener">${I.open}</a>` : ''}</div>`).join('');
   const rest = [...b.reminders, ...b.tasks].map(cardHTML).join('');
-  box.innerHTML = `${b.unread != null ? `<div class="insight">${I.mail}<span>${b.unread} ${L('thư chưa đọc', 'unread emails')}</span><button class="ia" id="bUnread">${L('Tóm tắt', 'Summarize')}</button></div>` : ''}
-    <div class="group-t">${I.cal} ${L('Lịch hôm nay', "Today's calendar")}</div>${evs || `<div class="empty">${L('Không còn lịch nào hôm nay.', 'No more events today.')}</div>`}
-    <div class="group-t">${I.bell} ${L('Cần làm hôm nay', 'Due today')}</div>${rest || `<div class="empty">${L('Không có gì đến hạn. Tuyệt!', 'Nothing due. Nice!')}</div>`}`;
+  box.innerHTML = `${b.unread != null ? `<div class="group ins"><div class="li"><span class="i-dot"></span><span class="li-main"><span class="li-t" style="display:block">${b.unread} ${L('thư chưa đọc', 'unread emails')}</span></span><button class="ia" id="bUnread">${L('Tóm tắt', 'Summarize')}</button></div></div>` : ''}
+    <div class="group-t">${L('Lịch hôm nay', "Today's calendar")}</div>${evs ? `<div class="cards">${evs}</div>` : `<div class="empty">${L('Không còn lịch nào hôm nay.', 'No more events today.')}</div>`}
+    <div class="group-t">${L('Cần làm hôm nay', 'Due today')}</div>${rest ? `<div class="cards">${rest}</div>` : `<div class="empty">${L('Không có gì đến hạn.', 'Nothing due.')}</div>`}`;
   box.querySelector('#bUnread')?.addEventListener('click', () => H.command(L('tóm tắt email chưa đọc', 'summarize my unread email'), { source: 'typed' }));
   wireCards(box);
 }
 
 function group(title, list, folder = false) {
   if (!list.length) return '';
-  return `<div class="group-t">${folder ? I.folder : ''}${esc(title)} <span class="muted">· ${list.length}</span></div><div class="cards">${list.map(cardHTML).join('')}</div>`;
+  return `<div class="group-t">${esc(title)} <span class="muted">${list.length}</span></div><div class="cards">${list.map(cardHTML).join('')}</div>`;
 }
 
 function cardHTML(it) {
@@ -274,11 +263,11 @@ function cardHTML(it) {
   const meta = [
     due ? `<span class="c-due ${over ? 'over' : ''}">${esc(formatWhen(due, lang))}${it.repeat ? ' ↻' : ''}</span>` : '',
     it.trigger === 'context' ? `<span>${L('khi mở lại ngữ cảnh', 'when you return to it')}</span>` : '',
-    it.assignee ? `<span class="c-person">→ ${esc(it.assignee)}</span>` : it.person ? `<span class="c-person">@${esc(it.person)}</span>` : '',
+    it.assignee ? `<span class="c-person">→ ${esc(it.assignee)}</span>` : it.person ? `<span class="c-person">${esc(it.person)}</span>` : '',
     it.collection && tab !== 'notes' ? `<span>${esc(it.collection)}</span>` : '',
     it.links?.gcal ? '<span>Google Calendar</span>' : '',
     it.source?.label ? `<span class="c-src" data-act="source" title="${esc(L('Quay lại nguồn', 'Return to source'))}">${I.link}${esc(it.source.label)}</span>` : '',
-    it.organized ? `<span title="${esc(it.organized)}">★ ${L('tự sắp xếp', 'auto-organised')}</span>` : '',
+    it.organized ? `<span title="${esc(it.organized)}">${L('Tự sắp xếp', 'Auto-sorted')}</span>` : '',
   ].filter(Boolean).join('');
   return `<div class="card ${it.done ? 'done' : ''}" data-id="${it.id}">${lead}<div class="c-main"><div class="c-text">${esc(it.text)}</div>${it.image ? `<img class="thumb" src="${it.image}" alt="">` : ''}<div class="c-meta">${meta}</div></div>
     <button class="icon-btn c-menu" data-act="menu" aria-label="${esc(L('Tuỳ chọn', 'Options'))}">${I.more}</button></div>`;
@@ -337,7 +326,7 @@ function submitComposer() {
   if (atKind === 'note') cmd = (getLang() === 'en' ? 'note: ' : 'ghi chú: ') + v;
   else if (atKind === 'reminder') cmd = (getLang() === 'en' ? 'remind me to ' : 'nhắc tôi ') + v;
   else if (atKind === 'task') cmd = (getLang() === 'en' ? 'add a task: ' : 'thêm việc: ') + v;
-  refs.input.value = ''; refs.input.style.height = 'auto'; atKind = null; renderAtKind();
+  refs.input.value = ''; refs.input.style.height = 'auto'; refs.compRow.classList.remove('has-text'); atKind = null; renderAtKind();
   H.command(cmd, { source: 'typed', shown: v });
 }
 export function focusComposer() { setPanel(true); refs.input.focus(); }
@@ -347,7 +336,8 @@ export function setMicLive(on) { refs.mic.classList.toggle('live', on); renderTa
 // Conversation
 export function addUserBubble(text, via) {
   const d = document.createElement('div'); d.className = 'bubble user';
-  d.innerHTML = `${esc(text)}<span class="via">${via === 'voice' ? '🎙 ' + L('giọng nói', 'voice') : '⌨︎ ' + L('gõ', 'typed')}</span>`;
+  d.innerHTML = esc(text);
+  d.title = via === 'voice' ? L('Bằng giọng nói', 'Spoken') : L('Đã gõ', 'Typed');
   convoNodes.push(d);
   if (tab !== 'duet') { tab = 'duet'; renderLibrary(); return; }
   if (refs.convo) { refs.convo.querySelector('.empty')?.remove(); refs.convo.appendChild(d); refs.pScroll.scrollTop = refs.pScroll.scrollHeight; }
@@ -362,7 +352,7 @@ export function addResults(results) {
   if (tab === 'duet' && refs.convo) { refs.convo.appendChild(d); refs.pScroll.scrollTop = refs.pScroll.scrollHeight; }
 }
 function resultHTML(r, i) {
-  const cls = !r.ok ? 'fail' : r.warn ? 'warn' : '';
+  const cls = !r.ok ? 'fail' : r.warn ? 'warn' : QUIET_ICONS.includes(r.icon) ? 'info' : '';
   return `<div class="res ${cls}" data-i="${i}"><span class="res-ico">${iconFor(r.ok ? r.icon || 'check' : 'alert')}</span><div class="res-body">
     <div>${esc(r.hud || '')}</div>
     ${r.sub ? `<div class="res-sub">${esc(r.sub)}</div>` : ''}
@@ -371,8 +361,8 @@ function resultHTML(r, i) {
     ${r.chip ? `<span class="ctx-chip">${I.link}${esc(r.chip)}</span>` : ''}
     ${r.list?.length ? `<div class="res-list">${r.list.map((row, j) => `<button class="res-row" data-row="${j}"><div>${esc(row.title)}</div>${row.sub ? `<div class="rs">${esc(row.sub)}</div>` : ''}</button>`).join('')}</div>` : ''}
     <div class="res-actions">
-      ${r.item && r.ok && !r.draft ? `<button class="btn btn-line btn-sm" data-act="undo">${I.undo} ${L('Hoàn tác', 'Undo')}</button>` : ''}
-      ${r.open ? `<button class="btn btn-line btn-sm" data-act="open">${I.open} ${L('Mở', 'Open')}</button>` : ''}
+      ${r.item && r.ok && !r.draft ? `<button class="btn btn-line btn-sm" data-act="undo">${L('Hoàn tác', 'Undo')}</button>` : ''}
+      ${r.open ? `<button class="btn btn-line btn-sm" data-act="open">${L('Mở', 'Open')}</button>` : ''}
       ${r.offer ? `<button class="btn btn-line btn-sm" data-act="offer">${esc(r.offer.label)}</button>` : ''}
       ${r.chips ? r.chips.map((c, k) => `<button class="btn btn-line btn-sm" data-chip="${k}">${esc(c)}</button>`).join('') : ''}
     </div></div></div>`;
@@ -400,7 +390,7 @@ export function showOrb(mode, lang) {
   w.hidden = false;
   w.className = `orb-wrap ${mode}`;
   const label = { listening: L('Đang nghe…', 'Listening…'), thinking: L('Đang hiểu…', 'Thinking…'), speaking: L('ViSO đang nói', 'Speaking'), followup: L('Còn gì nữa không?', 'Anything else?') }[mode] || '';
-  $('orbState').innerHTML = `<span class="lang">${(lang || state.settings.voiceLang).toUpperCase()}</span><span id="orbLabel">${esc(label)}</span>${mode === 'listening' || mode === 'followup' ? ' · <kbd>Esc</kbd>' : ''}`;
+  $('orbState').innerHTML = `<span id="orbLabel">${esc(label)}</span><span class="lang">${(lang || state.settings.voiceLang).toUpperCase()}</span>${mode === 'listening' || mode === 'followup' ? '<kbd>esc</kbd>' : ''}`;
 }
 export function setOrbLabel(text) { const l = $('orbState').querySelector('#orbLabel'); if (l) l.textContent = text; }
 export function setOrbLevel(l) { $('orb').style.setProperty('--lvl', l.toFixed(3)); }
@@ -431,14 +421,14 @@ export function showHUD(results, { onDraft } = {}) {
   const cls = shown.some((r) => !r.ok) ? 'fail' : shown.some((r) => r.warn) ? 'warn' : (lead.draft || QUIET_ICONS.includes(lead.icon)) ? 'info' : '';
   h.className = `hud ${cls}`;
   const draft = shown.find((r) => r.draft);
-  const body = shown.map((r) => `<div class="hud-text">${r.ok && !r.draft && !QUIET_ICONS.includes(r.icon) ? '✓ ' : ''}${esc(r.hud)}${r.ctxTag ? `<span class="muted">${esc(r.ctxTag)}</span>` : ''}</div>${r.sub ? `<div class="hud-sub">${esc(r.sub.slice(0, 600))}</div>` : ''}${r.thumb ? `<img src="${r.thumb}" alt="">` : ''}${r.list?.length ? `<div class="hud-sub">${r.list.slice(0, 5).map((x) => '• ' + esc(x.title) + (x.sub ? ` — <span class="muted">${esc(x.sub)}</span>` : '')).join('<br>')}</div>` : ''}`).join('');
+  const body = shown.map((r) => `<div class="hud-text">${esc(r.hud)}</div>${r.ctxTag ? `<div class="hud-ctx">${I.link}<span>${esc(r.chip || r.ctxTag.replace(/^\s*\[[^:]*:\s*|\]\s*$/g, ''))}</span></div>` : ''}${r.sub ? `<div class="hud-sub">${esc(r.sub.slice(0, 600))}</div>` : ''}${r.thumb ? `<img src="${r.thumb}" alt="">` : ''}${r.list?.length ? `<div class="hud-sub">${r.list.slice(0, 5).map((x) => '• ' + esc(x.title) + (x.sub ? ` — <span class="muted">${esc(x.sub)}</span>` : '')).join('<br>')}</div>` : ''}`).join('');
   h.innerHTML = `<span class="hud-ico">${iconFor(lead.ok ? (lead.icon || 'check') : 'alert')}</span><div class="hud-main">${body}
     ${draft ? `<textarea class="hud-draft" id="hudDraft" spellcheck="false">${esc(draft.draft.text)}</textarea>
-      <div class="hud-actions"><button class="btn btn-accent" data-d="insert">${L('Dùng bản nháp', 'Use draft')} <kbd>Enter</kbd></button>
-      ${state.settings.googleConnected ? `<button class="btn btn-line" data-d="gmail">${L('Nháp trong Gmail', 'Draft in Gmail')} <kbd>⇧Enter</kbd></button><button class="btn btn-line" data-d="send">${L('Gửi', 'Send')} <kbd>${isMac ? '⌘' : 'Ctrl'}+Enter</kbd></button>` : ''}
-      <button class="btn btn-line" data-d="discard">${L('Huỷ', 'Discard')} <kbd>Esc</kbd></button></div>` : ''}
-    ${!draft && keep ? `<div class="hud-actions"><button class="btn btn-line btn-sm" data-x="close">${L('Đóng', 'Close')} <kbd>Esc</kbd></button>${shown.find((r) => r.open) ? `<button class="btn btn-line btn-sm" data-x="open">${I.open} ${L('Mở', 'Open')}</button>` : ''}${shown.find((r) => r.offer) ? `<button class="btn btn-line btn-sm" data-x="offer">${esc(shown.find((r) => r.offer).offer.label)}</button>` : ''}${shown.find((r) => r.chips)?.chips?.map((c, k) => `<button class="btn btn-line btn-sm" data-chip="${k}">${esc(c)}</button>`).join('') || ''}</div>` : ''}
-    ${!keep && hasUndo ? `<div class="hud-actions"><button class="btn btn-line btn-sm" data-x="undo">${I.undo} ${L('Hoàn tác', 'Undo')}</button></div>` : ''}
+      <div class="hud-actions"><button class="btn btn-accent" data-d="insert">${L('Dùng bản nháp', 'Use draft')} <kbd>↩</kbd></button>
+      ${state.settings.googleConnected ? `<button class="btn btn-line" data-d="gmail">${L('Nháp trong Gmail', 'Draft in Gmail')} <kbd>⇧↩</kbd></button><button class="btn btn-line" data-d="send">${L('Gửi', 'Send')} <kbd>${isMac ? '⌘↩' : 'Ctrl ↩'}</kbd></button>` : ''}
+      <button class="btn btn-line" data-d="discard">${L('Huỷ', 'Discard')} <kbd>esc</kbd></button></div>` : ''}
+    ${!draft && keep ? `<div class="hud-actions"><button class="btn btn-line btn-sm" data-x="close">${L('Đóng', 'Close')} <kbd>esc</kbd></button>${shown.find((r) => r.open) ? `<button class="btn btn-line btn-sm" data-x="open">${L('Mở', 'Open')}</button>` : ''}${shown.find((r) => r.offer) ? `<button class="btn btn-line btn-sm" data-x="offer">${esc(shown.find((r) => r.offer).offer.label)}</button>` : ''}${shown.find((r) => r.chips)?.chips?.map((c, k) => `<button class="btn btn-line btn-sm" data-chip="${k}">${esc(c)}</button>`).join('') || ''}</div>` : ''}
+    ${!keep && hasUndo ? `<div class="hud-actions"><button class="btn btn-line btn-sm" data-x="undo">${L('Hoàn tác', 'Undo')}</button></div>` : ''}
     ${ms ? `<div class="hud-timer" style="animation-duration:${ms}ms"></div>` : ''}</div>`;
   wrap.appendChild(h);
   const ta = h.querySelector('#hudDraft');
@@ -463,7 +453,7 @@ export function showReminderHUD(it, { onDone, onSnooze }) {
   dismissHUD();
   const h = document.createElement('div'); h.className = 'hud info';
   h.innerHTML = `<span class="hud-ico">${I.bell}</span><div class="hud-main"><div class="hud-text">${L('Nhắc bạn', 'Reminder')}: ${esc(it.text)}</div>${it.source?.label ? `<span class="ctx-chip">${I.link}${esc(it.source.label)}</span>` : ''}
-    <div class="hud-actions"><button class="btn btn-accent btn-sm" data-r="done">${I.check} ${L('Xong', 'Done')}</button><button class="btn btn-line btn-sm" data-r="snooze">${L('10 phút nữa', 'In 10 min')}</button>${it.source ? `<button class="btn btn-line btn-sm" data-r="open">${I.link} ${L('Mở nguồn', 'Open source')}</button>` : ''}</div></div>`;
+    <div class="hud-actions"><button class="btn btn-accent btn-sm" data-r="done">${L('Xong', 'Done')}</button><button class="btn btn-line btn-sm" data-r="snooze">${L('10 phút nữa', 'In 10 min')}</button>${it.source ? `<button class="btn btn-line btn-sm" data-r="open">${L('Mở nguồn', 'Open source')}</button>` : ''}</div></div>`;
   $('hudWrap').appendChild(h);
   h.querySelector('[data-r=done]').addEventListener('click', () => { onDone(); dismissHUD(); });
   h.querySelector('[data-r=snooze]').addEventListener('click', () => { onSnooze(); dismissHUD(); });
@@ -472,7 +462,7 @@ export function showReminderHUD(it, { onDone, onSnooze }) {
 export function showUndoSend(text, ms, onCancel) {
   dismissHUD();
   const h = document.createElement('div'); h.className = 'hud info';
-  h.innerHTML = `<span class="hud-ico">${I.send}</span><div class="hud-main"><div class="hud-text">${esc(text)}</div><div class="hud-actions"><button class="btn btn-line btn-sm" id="undoSend">${I.undo} ${L('Rút lại', 'Undo send')}</button></div><div class="hud-timer" style="animation-duration:${ms}ms"></div></div>`;
+  h.innerHTML = `<span class="hud-ico">${I.send}</span><div class="hud-main"><div class="hud-text">${esc(text)}</div><div class="hud-actions"><button class="btn btn-line btn-sm" id="undoSend">${L('Rút lại', 'Undo send')}</button></div><div class="hud-timer" style="animation-duration:${ms}ms"></div></div>`;
   $('hudWrap').appendChild(h);
   h.querySelector('#undoSend').addEventListener('click', () => onCancel());
   return () => h.remove();
@@ -514,7 +504,7 @@ export function hideOverlay() { const o = $('captureOverlay'); o.hidden = true; 
 // ---------------------------------------------------------------------------
 export function toast(text, { undo, ms = 3200 } = {}) {
   const t = document.createElement('div'); t.className = 'toast';
-  t.innerHTML = `${esc(text)}${undo ? ` <button class="btn btn-line btn-sm" style="margin-left:8px">${L('Hoàn tác', 'Undo')}</button>` : ''}`;
+  t.innerHTML = `<span>${esc(text)}</span>${undo ? `<button class="btn btn-sm">${L('Hoàn tác', 'Undo')}</button>` : ''}`;
   if (undo) t.querySelector('button').addEventListener('click', () => { undo(); t.remove(); });
   $('toasts').appendChild(t);
   setTimeout(() => t.remove(), ms);
@@ -559,7 +549,8 @@ const SETTINGS = {
     return `<div class="field"><label>${L('Giọng đọc', 'Voice')} (${S().voiceLang.toUpperCase()})</label><select id="fVoice"><option value="">${L('Tự chọn giọng tốt nhất', 'Best available')}</option>${vs.map((v) => `<option ${v.name === S().voiceName ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
       <div class="help">${vs.length ? '' : L('Máy chưa có giọng tiếng Việt. macOS: Cài đặt hệ thống → Trợ năng → Nội dung được đọc → Giọng hệ thống → thêm "Linh". Windows: thêm gói ngôn ngữ Tiếng Việt. Edge có sẵn giọng HoaiMy (Natural).', 'No voice for this language yet. macOS: System Settings → Accessibility → Spoken Content → add a voice. Edge ships natural voices.')}</div></div>
       <div class="field"><label>${L('Tốc độ nói', 'Speaking rate')}: <span id="rateV">${S().speechRate}</span></label><input type="range" id="fRate" min="0.8" max="1.4" step="0.05" value="${S().speechRate}"></div>
-      <div class="row"><button class="btn btn-line" id="fTest">${I.ear} ${L('Nghe thử', 'Test voice')}</button></div>
+      <div class="row"><button class="btn btn-line" id="fTest">${L('Nghe thử', 'Test voice')}</button></div>
+      <label class="switch ${S().speakReplies ? 'on' : ''}" id="fSpeak"><span class="sw"></span>${L('ViSO đọc to câu trả lời', 'Speak replies out loud')}</label>
       <div class="field"><label>${L('Câu gọi rảnh tay', 'Wake phrases')}</label><input type="text" id="fWake" value="${esc(S().wakePhrases)}"><div class="help">${L('Cách nhau bằng dấu phẩy. Khi bật “Rảnh tay”, ViSO chỉ phản ứng sau câu gọi; mọi thứ trước đó bị bỏ qua ngay.', 'Comma-separated. With hands-free on, ViSO only reacts after the phrase; everything before it is discarded.')}</div></div>
       <div class="box"><p>${L('Nhận dạng giọng nói dùng Web Speech API của trình duyệt (Chrome/Edge gửi âm thanh tới dịch vụ nhận dạng của Google/Microsoft khi đang nghe). Bản desktop ViSO dùng Whisper chạy trên máy.', 'Speech recognition uses the browser Web Speech API (Chrome/Edge send audio to their recognition service while listening). The ViSO desktop build runs Whisper on-device.')}</p></div>`;
   },
@@ -571,7 +562,7 @@ const SETTINGS = {
     <div class="grid2"><div class="field"><label>${L('Chế độ', 'Mode')}</label><select id="fMode"><option value="auto" ${S().aiMode === 'auto' ? 'selected' : ''}>${L('Tự động — trên máy trước, AI khi cần (nhanh nhất)', 'Auto — on-device first, AI when needed (fastest)')}</option><option value="smart" ${S().aiMode === 'smart' ? 'selected' : ''}>${L('Thông minh — AI cho mọi câu', 'Smart — AI for every sentence')}</option></select></div>
     <div class="field"><label>&nbsp;</label><label class="switch ${S().sendScreenToAI ? 'on' : ''}" id="fShot"><span class="sw"></span>${L('Gửi ảnh màn hình/vùng khoanh cho AI', 'Send screen/region image to AI')}</label></div></div>
     <div class="row"><button class="btn btn-accent" id="fSaveAI">${L('Lưu & kiểm tra', 'Save & test')}</button><span id="aiStatus" class="muted"></span></div>`,
-  google: () => `<div class="row">${S().googleConnected ? `<span class="ok-badge">✓ ${L('Đã kết nối', 'Connected')}${G.getProfile()?.email ? ' · ' + esc(G.getProfile().email) : ''}</span><button class="btn btn-line btn-sm" id="gDisc">${L('Ngắt kết nối', 'Disconnect')}</button>` : `<button class="btn btn-accent" id="gConn">${I.google} ${L('Kết nối Gmail · Lịch · Drive', 'Connect Gmail · Calendar · Drive')}</button>`}</div>
+  google: () => `<div class="row">${S().googleConnected ? `<span class="ok-badge">✓ ${L('Đã kết nối', 'Connected')}${G.getProfile()?.email ? ' · ' + esc(G.getProfile().email) : ''}</span><button class="btn btn-line btn-sm" id="gDisc">${L('Ngắt kết nối', 'Disconnect')}</button>` : `<button class="btn btn-accent" id="gConn">${L('Kết nối Gmail · Lịch · Drive', 'Connect Gmail · Calendar · Drive')}</button>`}</div>
       <div class="box"><h4>${L('ViSO mượn quyền những gì?', 'What ViSO borrows')}</h4><p>${L('Đọc thư (để trả lời “Minh trả lời chưa?”), tạo bản nháp / gửi chỉ khi bạn duyệt, đọc và thêm sự kiện lịch, tìm file Drive, tạo tài liệu “ViSO Notes”. Bạn đồng ý trên màn hình của chính Google; token chỉ nằm trong tab này và hết hạn sau ~1 giờ.', 'Read mail (to answer “did Minh reply?”), create drafts / send only after you approve, read & add calendar events, search Drive, create a “ViSO Notes” doc. You consent on Google\'s own screen; the token lives in this tab only and expires in ~1 hour.')}</p></div>
       <div class="field"><label>Google OAuth Client ID</label><input type="text" id="gCid" value="${esc(S().googleClientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com"></div>
       <div class="box"><h4>${L('Tạo Client ID (5 phút, một lần)', 'Create a Client ID (5 minutes, once)')}</h4><ol>
@@ -616,6 +607,7 @@ const WIRE = {
     b.querySelector('#fRate').addEventListener('input', (e) => { saveSettings({ speechRate: +e.target.value }); b.querySelector('#rateV').textContent = e.target.value; });
     b.querySelector('#fTest').addEventListener('click', () => speak(S().voiceLang === 'en' ? "Hi, I'm ViSO. Say it, and stay where you are." : 'Chào bạn, mình là ViSO. Bạn cứ nói, không cần rời chỗ đang làm.', { lang: S().voiceLang, voiceName: S().voiceName, rate: S().speechRate }));
     b.querySelector('#fWake').addEventListener('change', (e) => { saveSettings({ wakePhrases: e.target.value }); H.setHandsFree(state.settings.handsFree); });
+    toggleWire(b, '#fSpeak', 'speakReplies');
   },
   ai(b) {
     const prov = b.querySelector('#fProv');
@@ -626,7 +618,7 @@ const WIRE = {
       const st = b.querySelector('#aiStatus');
       if (!aiReady()) { st.textContent = L('Đã lưu — đang dùng chế độ trên máy.', 'Saved — using on-device mode.'); renderChrome(); return; }
       st.textContent = L('Đang kiểm tra…', 'Testing…');
-      try { await testKey(); st.innerHTML = `<span class="ok-badge">✓ ${L('AI hoạt động', 'AI works')}</span>`; } catch (e) { st.textContent = '⚠ ' + e.message; }
+      try { await testKey(); st.innerHTML = `<span class="ok-badge">✓ ${L('AI hoạt động', 'AI works')}</span>`; } catch (e) { st.textContent = e.message; }
       renderChrome();
     });
   },
@@ -637,7 +629,7 @@ const WIRE = {
       save(); const st = b.querySelector('#gStatus');
       if (!state.settings.googleClientId) { st.textContent = L('Dán Client ID trước (làm theo 5 bước bên dưới).', 'Paste a Client ID first (follow the 5 steps below).'); b.querySelector('#gCid').focus(); return; }
       st.textContent = L('Đang mở cửa sổ Google…', 'Opening Google…');
-      try { await G.connect(); renderChrome(); renderDesktopHome(); openSettings('google'); toast(L('Đã kết nối Google.', 'Google connected.')); } catch (e) { st.textContent = '⚠ ' + e.message; }
+      try { await G.connect(); renderChrome(); renderDesktopHome(); openSettings('google'); toast(L('Đã kết nối Google.', 'Google connected.')); } catch (e) { st.textContent = e.message; }
     });
     b.querySelector('#gDisc')?.addEventListener('click', () => { G.disconnect(); renderChrome(); renderDesktopHome(); openSettings('google'); });
     toggleWire(b, '#gSyncCal', 'syncCalendar'); toggleWire(b, '#gSyncDrive', 'syncDrive');
@@ -677,9 +669,9 @@ export function openOnboarding() {
       <div class="grid2"><div class="field"><label>${L('Mình gọi bạn là gì?', 'What should I call you?')}</label><input type="text" id="oName" value="${esc(S().name)}" placeholder="${L('Tên bạn', 'Your name')}"></div>
       <div class="field"><label>${L('Ngôn ngữ chính', 'Main language')}</label><select id="oLang"><option value="vi" ${S().voiceLang === 'vi' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${S().voiceLang === 'en' ? 'selected' : ''}>English</option></select></div></div></div>`,
     () => `<div class="onb-step"><h3>${L('Cho ViSO nghe bạn', 'Let ViSO hear you')}</h3><p class="muted">${L('ViSO chỉ nghe khi bạn gọi: nhấn phím tắt, bấm Orb, hoặc (nếu bật) nói “Hey ViSO”.', 'ViSO only listens when you call it: hotkey, the Orb, or (if enabled) “Hey ViSO”.')}</p>
-      <div class="row"><button class="btn btn-accent" id="oMic">${I.mic} ${L('Cho phép micro', 'Allow microphone')}</button><span id="oMicSt" class="muted"></span></div>
+      <div class="row"><button class="btn btn-accent" id="oMic">${L('Cho phép micro', 'Allow microphone')}</button><span id="oMicSt" class="muted"></span></div>
       <label class="switch ${S().handsFree ? 'on' : ''}" id="oWake"><span class="sw"></span>${L('Bật rảnh tay — nói “Hey ViSO …” bất cứ lúc nào', 'Hands-free — say “Hey ViSO …” anytime')}</label>
-      ${sttSupported ? '' : `<div class="box"><p>⚠ ${L('Trình duyệt này chưa có nhận dạng giọng nói. Hãy mở bằng Chrome hoặc Edge trên máy tính. Bạn vẫn có thể gõ lệnh.', 'This browser has no speech recognition. Open in Chrome or Edge on desktop. Typing still works.')}</p></div>`}</div>`,
+      ${sttSupported ? '' : `<div class="box"><p>${L('Trình duyệt này chưa có nhận dạng giọng nói. Hãy mở bằng Chrome hoặc Edge trên máy tính. Bạn vẫn có thể gõ lệnh.', 'This browser has no speech recognition. Open in Chrome or Edge on desktop. Typing still works.')}</p></div>`}</div>`,
     () => `<div class="onb-step"><h3>${L('Thắng lợi đầu tiên — dưới 3 phút', 'Your first win — under 3 minutes')}</h3><p class="muted">${L('Email của Khang đang mở trong Không gian thử. Nhấn', 'Khang\'s email is open in the Workspace. Press')} <kbd>${hotkeyLabel()}</kbd> ${L('hoặc bấm Orb rồi nói:', 'or tap the Orb and say:')}</p>
       <div class="try-line">“${L('Nhắc tôi kiểm tra điều khoản thanh toán này thứ Sáu lúc 2 giờ chiều', 'Remind me to check this payment clause on Friday at 2 PM')}”</div>
       <p class="muted">${L('Rồi thử: bôi đen một đoạn trong Tài liệu → “Lưu đoạn này vào ghi chú luận văn”; mở email của Minh Anh → “Trả lời là tôi đồng ý và sẽ gửi trước 5 giờ”.', 'Then: highlight a paragraph in Reader → “Save this to my thesis notes”; open Minh Anh\'s email → “Reply that I agree and will send it by 5”.')}</p>
@@ -693,7 +685,7 @@ export function openOnboarding() {
       if (step === steps.length - 1) { saveSettings({ onboarded: true }); closeModal(); H.afterOnboarding?.(); return; }
       step++; render();
     });
-    body.querySelector('#oMic')?.addEventListener('click', async () => { const ok = await H.micPermission(); body.querySelector('#oMicSt').innerHTML = ok ? `<span class="ok-badge">✓ ${L('Đã cho phép', 'Allowed')}</span>` : '⚠ ' + L('Chưa được phép — kiểm tra biểu tượng ổ khoá trên thanh địa chỉ.', 'Not allowed — check the lock icon in the address bar.'); });
+    body.querySelector('#oMic')?.addEventListener('click', async () => { const ok = await H.micPermission(); body.querySelector('#oMicSt').innerHTML = ok ? `<span class="ok-badge">✓ ${L('Đã cho phép', 'Allowed')}</span>` : L('Chưa được phép — kiểm tra biểu tượng ổ khoá trên thanh địa chỉ.', 'Not allowed — check the lock icon in the address bar.'); });
     body.querySelector('#oWake')?.addEventListener('click', (e) => { saveSettings({ handsFree: !state.settings.handsFree }); e.currentTarget.classList.toggle('on', state.settings.handsFree); H.setHandsFree(state.settings.handsFree); renderTalk(); });
   };
   render();
@@ -704,7 +696,7 @@ export function openHelp() {
     ? [['Reminder with context', 'Remind me to check this payment clause on Friday at 2 PM'], ['Quick capture', 'Save this idea: compare the Q3 datasets using the new metric'], ['Contextual “this”', 'Save this to my thesis notes', 'highlight text or draw a box first'], ['Draft from context', 'Draft a quick reply saying I agree and will send it by 5'], ['Ask without leaving', 'Did Minh reply?'], ['Your calendar', 'What do I have Thursday evening?'], ['Remember for me', 'Add Friday to my calendar, remind me Thursday night'], ['Multi-step', 'Check if I meet Minh tomorrow, see his last email, and remind me tonight to send the revised paper'], ['Conflicts', "I'm free Friday at 3", 'checks your calendar'], ['Handle later', "I'll deal with this tomorrow", 'asks the time, suggests a free slot'], ['Context trigger', 'Next time I open this file, remind me to write tests'], ['Recall', 'What did I ask you to remind me?'], ['Synthesis', 'Summarize my notes about API pricing'], ['Morning brief', "What's on today?"], ['Teach a shortcut', 'When I say LMS open lms.hcmut.edu.vn', 'then say “open LMS”'], ['Undo / change', 'Make it 3pm', 'also: undo · cancel']]
     : [['Nhắc kèm ngữ cảnh', 'Nhắc tôi kiểm tra điều khoản thanh toán này thứ Sáu lúc 2 giờ chiều'], ['Ghi nhanh ý tưởng', 'Lưu ý tưởng: so sánh dữ liệu Q3 bằng chỉ số mới'], ['“Cái này”', 'Lưu đoạn này vào ghi chú luận văn', 'bôi đen hoặc khoanh vùng trước'], ['Soạn trả lời từ ngữ cảnh', 'Trả lời là tôi đồng ý và sẽ gửi trước 5 giờ'], ['Hỏi mà không rời đi', 'Minh trả lời email chưa?'], ['Hỏi lịch', 'Tối thứ Năm tôi có lịch gì?'], ['Nhớ thay mình', 'Thêm thứ Sáu vào lịch, nhắc tôi tối thứ Năm'], ['Nhiều bước một câu', 'Kiểm tra mai mình có họp với thầy Minh không, xem email cuối, và nhắc mình tối nay gửi bản paper đã sửa'], ['Phát hiện trùng lịch', 'Thứ Sáu 3 giờ tôi rảnh', 'ViSO kiểm tra lịch'], ['Để sau xử lý', 'Cái này để mai tôi xử lý', 'hỏi giờ, gợi ý giờ trống'], ['Nhắc theo ngữ cảnh', 'Khi tôi mở file này lần tới, nhắc tôi viết test'], ['Hỏi lại trí nhớ', 'Hồi nãy tôi nhờ nhắc gì?'], ['Tổng hợp', 'Tổng hợp những gì tôi đã note về API pricing'], ['Bản tin hôm nay', 'Hôm nay tôi có gì?'], ['Dạy lối tắt', 'Khi tôi nói LMS thì mở lms.hcmut.edu.vn', 'rồi nói “mở LMS”'], ['Hoàn tác / sửa', 'Đổi thành 3 giờ chiều', 'hoặc: hoàn tác · thôi']];
   const back = modal(L('ViSO làm được gì', 'What ViSO can do'), `<div class="box"><p><kbd>${hotkeyLabel()}</kbd> ${L('giữ để nói — thả để gửi. Chạm một lần thì ViSO nghe đến khi bạn ngừng nói. Trong lúc nghe, kéo chuột để khoanh vùng “cái này”. Bấm một dòng dưới đây để chạy thử.', 'hold to talk — release to send. Tap once and ViSO listens until you pause. While listening, drag to draw around “this”. Tap a line below to try it.')}</p></div>
-    <div class="cards">${ex.map(([t, e, note], i) => `<button class="card" data-i="${i}" style="text-align:left"><span class="c-ico">${I.spark}</span><div class="c-main"><div class="c-text"><b>${esc(t)}</b></div><div class="c-meta">“${esc(e)}”${note ? ` — ${esc(note)}` : ''}</div></div></button>`).join('')}</div>`);
+    <div class="cards">${ex.map(([t, e, note], i) => `<button class="card help-row" data-i="${i}"><div class="c-main"><div class="c-meta" style="margin:0 0 2px">${esc(t)}${note ? ` · ${esc(note)}` : ''}</div><div class="c-text">“${esc(e)}”</div></div></button>`).join('')}</div>`);
   back.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { closeModal(); H.command(ex[+b.dataset.i][1], { source: 'typed' }); }));
 }
 
@@ -716,19 +708,19 @@ export function renderDesktopHome() {
   el.innerHTML = `<div class="dh-hero"><h1>Say it.<br><span>Stay where you are.</span></h1>
     <p>${L('Dùng ViSO thật trên máy tính: ViSO nổi ở mép màn hình trên mọi ứng dụng, nhìn thấy màn hình bạn chia sẻ, nhớ mọi thứ bạn giao, và mượn quyền Gmail · Lịch · Drive khi bạn cho phép.', 'Use ViSO for real: it floats at the edge of your screen above every app, sees the screen you share, remembers what you delegate, and borrows Gmail · Calendar · Drive when you allow it.')}</p></div>
     <div class="dh-steps">
-      <div class="dh-step ${pip ? 'done' : ''}"><span class="n">${pip ? '✓' : '1'}</span><h3>${L('Nổi trên mọi cửa sổ', 'Float above all windows')}</h3><p>${L('Mở ViSO thành cửa sổ nhỏ luôn nằm trên cùng (Chrome/Edge). Kéo nó vào mép phải — trình duyệt sẽ nhớ vị trí.', 'Opens ViSO as a small always-on-top window (Chrome/Edge). Drag it to the right edge — the browser remembers.')}</p><button class="btn btn-accent" data-a="pip">${I.pip} ${pip ? L('Đang nổi', 'Floating') : L('Bật ViSO nổi', 'Pop out ViSO')}</button></div>
-      <div class="dh-step ${screen ? 'done' : ''}"><span class="n">${screen ? '✓' : '2'}</span><h3>${L('Cho ViSO thấy màn hình', 'Let ViSO see your screen')}</h3><p>${L('Chọn “Toàn màn hình”. ViSO chỉ đọc khung hình lúc bạn gọi nó, để hiểu “cái này”, email đang mở, trang đang đọc.', 'Pick “Entire screen”. ViSO only reads a frame when you summon it, to understand “this”, the open email, the page you read.')}</p><button class="btn ${screen ? 'btn-line' : 'btn-accent'}" data-a="screen">${I.screen} ${screen ? L('Dừng chia sẻ', 'Stop sharing') : L('Chia sẻ màn hình', 'Share screen')}</button></div>
-      <div class="dh-step ${state.settings.googleConnected ? 'done' : ''}"><span class="n">${state.settings.googleConnected ? '✓' : '3'}</span><h3>${L('Mượn quyền Gmail · Lịch · Drive', 'Borrow Gmail · Calendar · Drive')}</h3><p>${L('Để hỏi “Minh trả lời chưa?”, tạo bản nháp trong thread, thêm lịch, tìm file. Bạn duyệt trên màn hình của Google.', 'To ask “did Minh reply?”, draft in the thread, add events, find files. You approve on Google\'s own screen.')}</p><button class="btn ${state.settings.googleConnected ? 'btn-line' : 'btn-accent'}" data-a="google">${I.google} ${state.settings.googleConnected ? L('Đã kết nối', 'Connected') : L('Kết nối Google', 'Connect Google')}</button></div>
-      <div class="dh-step ${aiReady() ? 'done' : ''}"><span class="n">${aiReady() ? '✓' : '4'}</span><h3>${L('Tuỳ chọn: thêm AI', 'Optional: add AI')}</h3><p>${L('Bản nháp tự nhiên hơn, hiểu ảnh màn hình, tóm tắt. Không có AI vẫn dùng đủ use case cốt lõi.', 'More natural drafts, screenshot understanding, summaries. Core use cases work without it.')}</p><button class="btn btn-line" data-a="ai">${I.spark} ${aiReady() ? PROVIDERS[state.settings.aiProvider].label : L('Thêm khoá AI', 'Add an AI key')}</button></div>
+      <div class="dh-step ${pip ? 'done' : ''}"><span class="n">${pip ? L('Đã bật', 'On') : '1'}</span><h3>${L('Nổi trên mọi cửa sổ', 'Float above all windows')}</h3><p>${L('Mở ViSO thành cửa sổ nhỏ luôn nằm trên cùng (Chrome/Edge). Kéo nó vào mép phải — trình duyệt sẽ nhớ vị trí.', 'Opens ViSO as a small always-on-top window (Chrome/Edge). Drag it to the right edge — the browser remembers.')}</p><button class="btn btn-accent" data-a="pip">${pip ? L('Đang nổi', 'Floating') : L('Bật ViSO nổi', 'Pop out ViSO')}</button></div>
+      <div class="dh-step ${screen ? 'done' : ''}"><span class="n">${screen ? L('Đang chia sẻ', 'Sharing') : '2'}</span><h3>${L('Cho ViSO thấy màn hình', 'Let ViSO see your screen')}</h3><p>${L('Chọn “Toàn màn hình”. ViSO chỉ đọc khung hình lúc bạn gọi nó, để hiểu “cái này”, email đang mở, trang đang đọc.', 'Pick “Entire screen”. ViSO only reads a frame when you summon it, to understand “this”, the open email, the page you read.')}</p><button class="btn ${screen ? 'btn-line' : 'btn-accent'}" data-a="screen">${screen ? L('Dừng chia sẻ', 'Stop sharing') : L('Chia sẻ màn hình', 'Share screen')}</button></div>
+      <div class="dh-step ${state.settings.googleConnected ? 'done' : ''}"><span class="n">${state.settings.googleConnected ? L('Đã kết nối', 'Connected') : '3'}</span><h3>${L('Mượn quyền Gmail · Lịch · Drive', 'Borrow Gmail · Calendar · Drive')}</h3><p>${L('Để hỏi “Minh trả lời chưa?”, tạo bản nháp trong thread, thêm lịch, tìm file. Bạn duyệt trên màn hình của Google.', 'To ask “did Minh reply?”, draft in the thread, add events, find files. You approve on Google\'s own screen.')}</p><button class="btn ${state.settings.googleConnected ? 'btn-line' : 'btn-accent'}" data-a="google">${state.settings.googleConnected ? L('Đã kết nối', 'Connected') : L('Kết nối Google', 'Connect Google')}</button></div>
+      <div class="dh-step ${aiReady() ? 'done' : ''}"><span class="n">${aiReady() ? L('Đã bật', 'On') : '4'}</span><h3>${L('Tuỳ chọn: thêm AI', 'Optional: add AI')}</h3><p>${L('Bản nháp tự nhiên hơn, hiểu ảnh màn hình, tóm tắt. Không có AI vẫn dùng đủ use case cốt lõi.', 'More natural drafts, screenshot understanding, summaries. Core use cases work without it.')}</p><button class="btn btn-line" data-a="ai">${aiReady() ? PROVIDERS[state.settings.aiProvider].label : L('Thêm khoá AI', 'Add an AI key')}</button></div>
     </div>
     <div class="dh-preview">
-      <div class="dh-card"><h4>${L('ViSO đang thấy', 'What ViSO sees')}</h4>${screen ? `<img id="dhFrame" alt="${esc(L('Khung hình màn hình', 'Screen frame'))}"><p class="muted" id="dhEnv" style="margin-top:8px;font-size:12.5px"></p>` : `<p class="muted" style="font-size:13px">${L('Chưa chia sẻ màn hình.', 'Screen not shared yet.')}</p>`}</div>
-      <div class="dh-card"><h4>${L('Mẹo dùng hằng ngày', 'Daily tips')}</h4><ul>
-        <li>🎙 <kbd>${hotkeyLabel()}</kbd> ${L('khi cửa sổ ViSO đang được chọn, hoặc bật “Rảnh tay” và nói “Hey ViSO …” khi đang ở app khác.', 'while the ViSO window is focused — or turn on hands-free and say “Hey ViSO …” from any app.')}</li>
-        <li>📋 ${L('Bôi đen ở app bất kỳ rồi', 'Highlight anywhere, then')} <kbd>${isMac ? '⌘' : 'Ctrl'}+C</kbd> → “${L('lưu cái này vào…', 'save this to…')}” — ${L('ViSO lấy đoạn vừa chép.', 'ViSO uses what you just copied.')}</li>
-        <li>⬚ ${L('Bấm biểu tượng khoanh vùng trên panel để khoanh “cái này” trên ảnh màn hình.', 'Tap the region icon on the panel to draw around “this” on the screen frame.')}</li>
-        <li>⏰ ${L('Lời nhắc báo bằng thông báo hệ thống; kết nối Google để nhắc cả khi đóng tab.', 'Reminders use system notifications; connect Google to be reminded even with the tab closed.')}</li>
-        <li>⬇ ${L('Cài ViSO như ứng dụng: biểu tượng “Cài đặt” trên thanh địa chỉ Chrome/Edge.', 'Install ViSO as an app: the install icon in the Chrome/Edge address bar.')}</li></ul></div>
+      <div class="dh-card"><h4>${L('ViSO đang xem', 'What ViSO sees')}</h4>${screen ? `<img id="dhFrame" alt="${esc(L('Khung hình màn hình', 'Screen frame'))}"><p class="muted" id="dhEnv" style="margin-top:8px;font-size:12.5px"></p>` : `<p class="muted" style="font-size:13px">${L('Chưa chia sẻ màn hình.', 'Screen not shared yet.')}</p>`}</div>
+      <div class="dh-card"><h4>${L('Mẹo nhỏ', 'Tips')}</h4><ul>
+        <li><kbd>${hotkeyLabel()}</kbd> ${L('khi cửa sổ ViSO đang được chọn, hoặc bật “Rảnh tay” và nói “Hey ViSO …” khi đang ở app khác.', 'while the ViSO window is focused — or turn on hands-free and say “Hey ViSO …” from any app.')}</li>
+        <li>${L('Bôi đen ở app bất kỳ rồi', 'Highlight anywhere, then')} <kbd>${isMac ? '⌘' : 'Ctrl'}+C</kbd> → “${L('lưu cái này vào…', 'save this to…')}” — ${L('ViSO lấy đoạn vừa chép.', 'ViSO uses what you just copied.')}</li>
+        <li>${L('Bấm biểu tượng khoanh vùng trên panel để khoanh “cái này” trên ảnh màn hình.', 'Tap the region icon on the panel to draw around “this” on the screen frame.')}</li>
+        <li>${L('Lời nhắc báo bằng thông báo hệ thống; kết nối Google để nhắc cả khi đóng tab.', 'Reminders use system notifications; connect Google to be reminded even with the tab closed.')}</li>
+        <li>${L('Cài ViSO như ứng dụng: biểu tượng “Cài đặt” trên thanh địa chỉ Chrome/Edge.', 'Install ViSO as an app: the install icon in the Chrome/Edge address bar.')}</li></ul></div>
     </div>`;
   el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => { const a = b.dataset.a; if (a === 'pip') H.popOut(); else if (a === 'screen') H.shareScreen(); else if (a === 'google') openSettings('google'); else openSettings('ai'); }));
   if (screen) H.paintFrame?.(el.querySelector('#dhFrame'), el.querySelector('#dhEnv'));
