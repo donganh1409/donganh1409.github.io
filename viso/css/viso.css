@@ -242,8 +242,8 @@ svg { flex: none; }
 .viso-root .capture-overlay[hidden], .viso-root .orb-wrap[hidden] { display: none; }
 .edge { position: fixed; top: 40px; right: 8px; bottom: 8px; width: var(--panel-w); pointer-events: none; z-index: 30; }
 .edge > * { pointer-events: auto; }
-.edge-tab { position: absolute; right: -8px; top: 50%; transform: translateY(-50%); width: 30px; height: 120px; display: flex; align-items: center; justify-content: flex-end; }
-.edge-line { width: 5px; height: 40px; border-radius: 3px 0 0 3px; background: var(--t3); opacity: 0.7; transition: all 0.25s var(--ease); }
+.edge-tab { position: absolute; right: -8px; top: 50%; transform: translateY(-50%); width: 56px; height: 120px; display: flex; align-items: center; justify-content: flex-end; }
+.edge-line { flex: none; width: 5px; height: 40px; border-radius: 3px 0 0 3px; background: var(--t3); opacity: 0.7; transition: all 0.25s var(--ease); }
 .edge-logo { position: absolute; right: 12px; opacity: 0; transform: scale(0.6); transition: all 0.25s var(--ease); }
 .edge-tab:hover .edge-line, .edge-tab:focus-visible .edge-line { width: 46px; height: 60px; border-radius: 14px 0 0 14px; background: var(--surface); opacity: 1; box-shadow: var(--pop-shadow); }
 .edge-tab:hover .edge-logo, .edge-tab:focus-visible .edge-logo { opacity: 1; transform: none; }
@@ -555,3 +555,4 @@ body.in-pip .toasts { bottom: 76px; }
 .hud-ctx svg { width: 12px; height: 12px; }
 .li-ico { width: 36px; }
 .li + .li::before { left: 60px; }
+.edge-tab .edge-logo { position: absolute; right: 10px; }
