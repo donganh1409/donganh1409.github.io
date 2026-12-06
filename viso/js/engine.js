@@ -32,7 +32,7 @@ export async function eventsBetween(start, end) {
   if (G.connected() || (state.settings.googleConnected && state.settings.googleClientId)) {
     try {
       const ev = await G.calendarEvents(localISO(s), localISO(e));
-      const own = state.items.filter((x) => x.kind === 'reminder' && x.due && !x.done && new Date(x.due) >= s && new Date(x.due) < e).map((x) => ({ id: x.id, title: '⏰ ' + x.text, start: x.due, end: x.due, source: 'viso', reminder: true }));
+      const own = state.items.filter((x) => x.kind === 'reminder' && x.due && !x.done && new Date(x.due) >= s && new Date(x.due) < e).map((x) => ({ id: x.id, title: x.text, start: x.due, end: x.due, source: 'viso', reminder: true }));
       return [...ev, ...own].sort((a, b) => new Date(a.start) - new Date(b.start));
     } catch (err) { console.warn('calendar', err); }
   }
@@ -91,7 +91,7 @@ function pushUndo(label, fn) { undoStack.push({ label, fn, at: Date.now() }); if
 async function syncReminderToGoogle(item) {
   if (!state.settings.syncCalendar || !state.settings.googleConnected || !item.due) return;
   try {
-    const ev = await G.calendarInsert({ title: '⏰ ' + item.text, start: item.due, end: localISO(new Date(new Date(item.due).getTime() + 15 * 60000)), description: [item.source?.label, item.source?.url, 'Created by ViSO'].filter(Boolean).join('\n'), minutesBefore: 0 });
+    const ev = await G.calendarInsert({ title: item.text, start: item.due, end: localISO(new Date(new Date(item.due).getTime() + 15 * 60000)), description: [item.source?.label, item.source?.url, 'Created by ViSO'].filter(Boolean).join('\n'), minutesBefore: 0 });
     updateItem(item.id, { links: { ...(item.links || {}), gcal: ev.id, gcalLink: ev.htmlLink } });
   } catch (e) { console.warn('gcal', e); }
 }
@@ -213,7 +213,7 @@ const X = {
     }
     const it = addItem({ kind: 'event', text: title, start, end, allDay: !!a.allDay, with: a.with || null, source: src, lang, links: gev ? { gcal: gev.id, gcalLink: gev.htmlLink } : {} });
     lastTouched = it; pushUndo('event', () => { removeItem(it.id); if (gev) G.calendarDelete(gev.id).catch(() => {}); });
-    const warn = clash.length ? T(lang, ` ⚠ Trùng với "${clash[0].title}" lúc ${new Date(clash[0].start).toTimeString().slice(0, 5)}.`, ` ⚠ Overlaps "${clash[0].title}" at ${new Date(clash[0].start).toTimeString().slice(0, 5)}.`) : '';
+    const warn = clash.length ? T(lang, ` Trùng với "${clash[0].title}" lúc ${new Date(clash[0].start).toTimeString().slice(0, 5)}.`, ` Overlaps "${clash[0].title}" at ${new Date(clash[0].start).toTimeString().slice(0, 5)}.`) : '';
     const whenTxt = a.allDay ? new Date(start).toLocaleDateString(lang === 'en' ? 'en-US' : 'vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' }) : formatWhen(start, lang);
     return { ok: true, icon: 'cal', warn: !!clash.length, hud: T(lang, `Đã thêm vào lịch: ${title} — ${whenTxt}.`, `Added to calendar: ${title} — ${whenTxt}.`) + warn, chip: gev ? 'Google Calendar' : chipOf(src), speech: clash.length ? T(lang, `Đã thêm, nhưng trùng với ${clash[0].title}.`, `Added, but it overlaps ${clash[0].title}.`) : T(lang, 'Đã thêm vào lịch.', 'Added to your calendar.'), item: it };
   },

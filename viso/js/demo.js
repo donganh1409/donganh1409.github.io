@@ -188,7 +188,7 @@ const RENDER = {
       </div><div class="chat-input"><input id="chatInput" placeholder="${L('Nhắn #viso-core', 'Message #viso-core')}"/></div></section></div>`;
     $('#chatInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target.value.trim()) {
-        CHAT.push({ who: state.settings.name || L('Bạn', 'You'), av: (state.settings.name || 'B')[0], color: '#6366f1', text: e.target.value.trim(), time: new Date().toTimeString().slice(0, 5) });
+        CHAT.push({ who: state.settings.name || L('Bạn', 'You'), av: (state.settings.name || 'B')[0], color: '#0071e3', text: e.target.value.trim(), time: new Date().toTimeString().slice(0, 5) });
         e.target.value = ''; RENDER.chat();
       }
     });
@@ -217,7 +217,7 @@ const RENDER = {
 function figureSVG(caption) {
   const data = [['Founder', 320], ['PM', 410], ['Designer', 260], ['Engineer', 230], ['Consultant', 380], ['Researcher', 210]];
   const max = 450;
-  const bars = data.map(([k, v], i) => `<g><rect x="${40 + i * 72}" y="${190 - (v / max) * 160}" width="44" height="${(v / max) * 160}" rx="5" fill="${i === 1 ? '#6366f1' : '#a5b4fc'}"/><text x="${62 + i * 72}" y="${184 - (v / max) * 160}" text-anchor="middle" font-size="11" fill="#334155">${v}</text><text x="${62 + i * 72}" y="208" text-anchor="middle" font-size="11" fill="#475569">${k}</text></g>`).join('');
+  const bars = data.map(([k, v], i) => `<g><rect x="${40 + i * 72}" y="${190 - (v / max) * 160}" width="44" height="${(v / max) * 160}" rx="5" fill="${i === 1 ? '#0071e3' : '#a9cdf5'}"/><text x="${62 + i * 72}" y="${184 - (v / max) * 160}" text-anchor="middle" font-size="11" fill="#334155">${v}</text><text x="${62 + i * 72}" y="208" text-anchor="middle" font-size="11" fill="#475569">${k}</text></g>`).join('');
   return `<figure class="fig" data-fig="2.3"><svg id="fig23" viewBox="0 0 480 220" role="img" aria-label="${esc(caption)}" xmlns="http://www.w3.org/2000/svg"><rect width="480" height="220" fill="#ffffff"/><line x1="30" y1="190" x2="470" y2="190" stroke="#cbd5e1"/>${bars}</svg><figcaption>${esc(caption)}</figcaption></figure>`;
 }
 
