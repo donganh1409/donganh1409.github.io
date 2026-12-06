@@ -1,0 +1,19 @@
+{
+  "name": "ViSO — Say it. Stay where you are.",
+  "short_name": "ViSO",
+  "description": "A voice coworker at the edge of your screen. Vietnamese + English.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Hôm nay có gì? / Today's brief", "url": "./?cmd=h%C3%B4m%20nay%20t%C3%B4i%20c%C3%B3%20g%C3%AC" }
+  ]
+}
