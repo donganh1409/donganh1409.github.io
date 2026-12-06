@@ -433,6 +433,8 @@ export function showHUD(results, { onDraft } = {}) {
   wrap.appendChild(h);
   const ta = h.querySelector('#hudDraft');
   if (ta) {
+    const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(340, ta.scrollHeight + 2) + 'px'; };
+    fit(); ta.addEventListener('input', fit);
     setTimeout(() => ta.focus({ preventScroll: true }), 60);
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onDraft('insert', ta.value); }
