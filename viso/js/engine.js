@@ -503,6 +503,10 @@ function resolvePending(text, lang) {
   if (pending.kind === 'confirm') return null; // drafts are confirmed by keys/buttons or "gửi"/"chép"
   const yes = /^(ok|okay|được|đươc|ừ|ừm|uh|vâng|dạ|có|yes|yeah|yep|sure|đồng ý|chốt|nhất trí|sounds good|được đó|ok luôn)\b/.test(low);
   const w = parseWhen(text);
+  // A real answer is short ("được", "3 giờ chiều"). A long sentence is a new command.
+  const words = low.split(/\s+/).filter(Boolean).length;
+  const leftover = (w.text || '').split(/\s+/).filter(Boolean).length;
+  if (!yes && words > 6 && leftover > 2) { pending = null; return null; }
   if (pending.ask === 'time') {
     let due = null;
     if (yes && pending.suggestion) due = pending.suggestion;

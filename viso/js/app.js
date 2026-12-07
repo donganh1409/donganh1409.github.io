@@ -219,7 +219,7 @@ async function startListening({ regionOnly = false, prefill = '', followUp = fal
       const f = grabFrame(1600); if (f) UI.showOverlay({ frame: canvasToJpeg(f.canvas, 1600, 0.82), regionOnly });
     }
   }
-  UI.dismissHUD();
+  if (!followUp) UI.dismissHUD(); // a follow-up keeps the question on screen
   UI.showOrb(followUp ? 'followup' : 'listening', state.settings.voiceLang);
   UI.setMicLive(true);
   if (capSel) UI.setTranscript('', `“${capSel.slice(0, 80)}${capSel.length > 80 ? '…' : ''}”`);
