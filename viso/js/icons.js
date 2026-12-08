@@ -48,6 +48,8 @@ export const I = {
   keyboard: s('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>'),
   user: s('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
   ear: s('<path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/><path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>'),
+  sidebar: s('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M14.5 4v16"/>'),
+  chevDown: s('<path d="m6 9 6 6 6-6"/>'),
   minimize: s('<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>'),
 };
 export const iconFor = (name) => I[name] || I.spark;

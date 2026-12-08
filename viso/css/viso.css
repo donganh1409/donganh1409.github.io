@@ -242,12 +242,6 @@ svg { flex: none; }
 .viso-root .capture-overlay[hidden], .viso-root .orb-wrap[hidden] { display: none; }
 .edge { position: fixed; top: 40px; right: 8px; bottom: 8px; width: var(--panel-w); pointer-events: none; z-index: 30; }
 .edge > * { pointer-events: auto; }
-.edge-tab { position: absolute; right: -8px; top: 50%; transform: translateY(-50%); width: 56px; height: 120px; display: flex; align-items: center; justify-content: flex-end; }
-.edge-line { flex: none; width: 5px; height: 40px; border-radius: 3px 0 0 3px; background: var(--t3); opacity: 0.7; transition: all 0.25s var(--ease); }
-.edge-logo { position: absolute; right: 12px; opacity: 0; transform: scale(0.6); transition: all 0.25s var(--ease); }
-.edge-tab:hover .edge-line, .edge-tab:focus-visible .edge-line { width: 46px; height: 60px; border-radius: 14px 0 0 14px; background: var(--surface); opacity: 1; box-shadow: var(--pop-shadow); }
-.edge-tab:hover .edge-logo, .edge-tab:focus-visible .edge-logo { opacity: 1; transform: none; }
-.app:not(.panel-closed) .edge-tab { display: none; }
 .panel { position: absolute; inset: 0; background: var(--bg); border-radius: var(--r-panel); box-shadow: var(--panel-shadow); display: flex; flex-direction: column; overflow: hidden; transform-origin: right center; transition: transform 0.45s var(--ease), opacity 0.3s; }
 .app.panel-closed .panel { transform: translateX(calc(100% + 20px)); opacity: 0; pointer-events: none; }
 .p-head { display: flex; align-items: center; gap: 4px; padding: 12px 10px 4px 18px; }
@@ -506,20 +500,10 @@ button.li:hover { background: var(--fill-2); }
 .toast:not(:has(button)) { padding-right: 16px; }
 .toast .btn { background: none; color: #409cff; height: 22px; }
 
-/* ---------- Picture-in-Picture (always-on-top) ---------- */
-body.in-pip { overflow: hidden; background: var(--bg); }
-body.in-pip .viso-root { position: fixed; inset: 0; }
-body.in-pip .edge { inset: 0; width: auto; }
-body.in-pip .panel { border-radius: 0; box-shadow: none; transform: none !important; opacity: 1 !important; pointer-events: auto !important; }
-body.in-pip .edge-tab { display: none; }
-body.in-pip .hud-wrap { top: 8px; transform: translateX(-50%); width: calc(100% - 16px); }
-body.in-pip .hud { border-radius: 22px; }
-body.in-pip .hud-draft { min-width: 0; }
-body.in-pip .orb-wrap { bottom: 90px; transform: translateX(-50%); }
-body.in-pip .orb { width: 56px; height: 56px; }
-body.in-pip .orb-transcript { font-size: 15px; max-width: calc(100vw - 32px); }
-body.in-pip .capture-overlay { background: rgba(0, 0, 0, 0.35); }
-body.in-pip .toasts { bottom: 76px; }
+/* ---------- Picture-in-Picture (always-on-top): only the pill ---------- */
+body.in-pip { background: var(--surface); }
+body.in-pip .viso-root { position: static; pointer-events: auto; }
+body.in-pip .edge, body.in-pip .orb-wrap, body.in-pip .hud-wrap, body.in-pip .toasts, body.in-pip .capture-overlay { display: none !important; }
 .pip-frame { position: relative; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 0.5px var(--line-2); cursor: crosshair; }
 .pip-frame img { display: block; width: 100%; }
 .pip-frame .capture-rect { box-shadow: none; }
@@ -555,4 +539,119 @@ body.in-pip .toasts { bottom: 76px; }
 .hud-ctx svg { width: 12px; height: 12px; }
 .li-ico { width: 36px; }
 .li + .li::before { left: 60px; }
-.edge-tab .edge-logo { position: absolute; right: 10px; }
+
+
+
+/* ---------- the floating dot ---------- */
+.vw { position: fixed; left: calc(100% - 62px); top: 56%; z-index: 80; width: 48px; height: 48px; pointer-events: auto; animation: vwIn 0.5s var(--spring); }
+body:not(.in-pip) .app:not(.panel-closed) .vw { display: none; }
+@keyframes vwIn { from { opacity: 0; transform: scale(0.6); } }
+.vw.snap { transition: left 0.55s var(--spring), top 0.55s var(--spring); }
+.vw-orb { width: 48px; height: 48px; cursor: pointer; touch-action: none; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.22); transform: scale(calc(1 + var(--lvl, 0) * 0.1)); transition: transform 0.25s var(--spring), box-shadow 0.25s var(--ease); }
+.vw-orb .bars { height: 44%; gap: 2.5px; }
+.vw-orb .bars i { width: 3px; }
+.vw-orb:hover { transform: scale(1.06); }
+.vw-orb:active { transform: scale(0.96); }
+.vw.dragging .vw-orb { cursor: grabbing; transform: scale(1.12); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 16px 36px rgba(0, 0, 0, 0.3); }
+.vw[data-voice] .vw-orb { transition: transform 0.09s linear; }
+.vw[data-voice=listening] .vw-orb .bars i, .vw[data-voice=followup] .vw-orb .bars i { animation: breathe 1.4s ease-in-out infinite alternate; height: calc(14% + var(--k) * 24% + var(--lvl) * var(--k) * 66%); }
+.vw[data-voice=thinking] .vw-orb .bars i { height: 3px; border-radius: 50%; animation: think 0.9s ease-in-out infinite; }
+.vw[data-voice=speaking] .vw-orb .bars i { animation: wave 0.5s ease-in-out infinite alternate; }
+
+/* the card beside it */
+.vw-card { position: absolute; top: 0; width: 272px; padding: 14px 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--pop-shadow); max-height: min(72vh, 560px); overflow-y: auto; overscroll-behavior: contain;
+  opacity: 0; visibility: hidden; transform: scale(0.94); transition: opacity 0.16s var(--ease), transform 0.3s var(--spring), visibility 0s 0.16s; }
+.vw[data-side=right] .vw-card { right: calc(100% + 12px); transform-origin: right top; }
+.vw[data-side=left] .vw-card { left: calc(100% + 12px); transform-origin: left top; }
+.vw[data-v=up] .vw-card { top: auto; bottom: 0; }
+.vw[data-side=right][data-v=up] .vw-card { transform-origin: right bottom; }
+.vw[data-side=left][data-v=up] .vw-card { transform-origin: left bottom; }
+.vw-card.on { opacity: 1; visibility: visible; transform: none; transition: opacity 0.16s var(--ease), transform 0.34s var(--spring), visibility 0s; }
+.vw-card.wide { width: 340px; }
+.vw:not(.pip) .vw-card { max-width: calc(100vw - 92px); }
+.vw.dragging .vw-card { opacity: 0; visibility: hidden; }
+.vw:not(.has-hud) .vw-hud { display: none; }
+.vw.has-hud .vw-voice:not([hidden]) { margin-top: 12px; padding-top: 12px; box-shadow: inset 0 0.5px 0 var(--line); }
+
+/* what you are saying */
+.vw-said { font-size: 15px; font-weight: 500; line-height: 1.4; letter-spacing: -0.012em; color: var(--t1); }
+.vw-said:empty { display: none; }
+.vw-said .interim { color: var(--t2); }
+.vw-state { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--t2); }
+.vw-said:not(:empty) + .vw-state { margin-top: 8px; }
+.vw-state .lang { font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--t3); }
+.vw-state kbd { margin-left: auto; font-size: 10.5px; padding: 0 5px; }
+
+/* a glance at the day */
+.vw-k { font-size: 12px; color: var(--t2); }
+.vw-v { margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; color: var(--t1); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vw-list { margin-top: 12px; padding-top: 10px; box-shadow: inset 0 0.5px 0 var(--line); display: grid; gap: 7px; }
+.vw-row { display: flex; gap: 10px; font-size: 13px; min-width: 0; }
+.vw-row span { flex: none; width: 52px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.vw-row b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vw-foot { margin-top: 12px; display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--t2); }
+.vw-foot > span { margin-right: auto; }
+.vw-foot kbd { font-size: 11px; }
+.vw-btn { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--t2); transition: background 0.15s, color 0.15s; }
+.vw-btn:hover { background: var(--fill); color: var(--t1); }
+.vw-btn svg { width: 16px; height: 16px; }
+
+/* results inside the card: same content as the top HUD, quieter */
+.vw .hud { display: flex; gap: 10px; padding: 0; background: none; color: var(--t1); box-shadow: none; border-radius: 0; max-width: none; color-scheme: light dark; animation: pop 0.25s var(--ease); }
+.vw .hud.out { display: none; }
+.vw .hud + .hud { margin-top: 12px; }
+.vw .hud-ico { width: 20px; height: 20px; color: var(--green); margin-top: 0; }
+.vw .hud-ico svg { width: 18px; height: 18px; stroke-width: 2; }
+.vw .hud.info .hud-ico { color: var(--t2); }
+.vw .hud.warn .hud-ico { color: var(--orange); }
+.vw .hud.fail .hud-ico { color: var(--red); }
+.vw .hud-main { padding-top: 0; }
+.vw .hud-text { font-size: 14px; line-height: 1.4; }
+.vw .hud .muted, .vw .hud-sub, .vw .hud-ctx { color: var(--t2); }
+.vw .hud .ctx-chip { color: var(--accent); }
+.vw .hud-draft { min-width: 0; width: 100%; min-height: 110px; margin-top: 10px; background: var(--fill-2); color: var(--t1); border-radius: 12px; }
+.vw .hud-draft:focus { box-shadow: 0 0 0 1px var(--line-2); }
+.vw .hud .btn { background: var(--fill); color: var(--t1); height: 28px; padding: 0 12px; }
+.vw .hud .btn:hover { background: var(--fill); filter: brightness(0.95); }
+.vw .hud .btn-accent, .vw .hud .btn-accent:hover { background: var(--accent); color: #fff; filter: none; }
+.vw .hud img { max-width: 100%; }
+.hud-cue { display: none; }
+
+/* ---------- the pill (inside the always-on-top window) ---------- */
+.vw.pip { position: relative; left: auto; top: auto; width: auto; height: auto; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px 12px 12px; animation: none; }
+.vw.pip .vw-orb { width: 36px; height: 36px; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14); }
+.vw.pip .vw-orb:hover { transform: scale(1.05); }
+.vw.pip .vw-card { position: static; flex: 1; min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; width: auto; max-height: none; overflow: visible; padding: 0; background: none; box-shadow: none; border-radius: 0; opacity: 1; visibility: visible; transform: none; transition: none; }
+.vw.pip .vw-glance[title]:not([title='']) { cursor: pointer; }
+.vw.pip .vw-k { font-size: 11.5px; line-height: 15px; }
+.vw.pip .vw-v { margin-top: 1px; font-size: 13.5px; line-height: 18px; display: block; white-space: nowrap; text-overflow: ellipsis; }
+.vw.pip .vw-list { display: none; margin-top: 10px; }
+.vw.pip.g-open .vw-list { display: grid; }
+.vw.pip .vw-row { font-size: 12.5px; }
+.vw.pip .vw-row span { width: 46px; }
+.vw.pip .vw-voice { display: flex; flex-direction: column; }
+.vw.pip .vw-state { order: -1; font-size: 11.5px; line-height: 15px; }
+.vw.pip .vw-state kbd { display: none; }
+.vw.pip .vw-said { margin-top: 1px; font-size: 13.5px; line-height: 18px; display: flex; overflow: hidden; white-space: nowrap; }
+.vw.pip .vw-said.tail { justify-content: flex-end; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px); mask-image: linear-gradient(90deg, transparent 0, #000 16px); }
+.vw.pip .vw-said:not(:empty) + .vw-state { margin-top: 0; }
+.vw.pip.has-hud .vw-voice:not([hidden]) { margin-top: 10px; padding-top: 10px; }
+.vw.pip .hud { gap: 8px; }
+.vw.pip .hud-ico { width: 16px; height: 18px; }
+.vw.pip .hud-ico svg { width: 15px; height: 15px; }
+.vw.pip .hud-text { font-size: 13.5px; line-height: 18px; }
+.vw.pip .vw-card.wide { width: auto; }
+.vw-more { position: absolute; right: 8px; top: 16px; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--t2); background: var(--surface); }
+.vw-more:hover { background: var(--fill); color: var(--t1); }
+.vw-more svg { width: 16px; height: 16px; transition: transform 0.25s var(--ease); }
+.vw-more.up svg { transform: rotate(180deg); }
+.vw.pip .vw-card { padding-right: 26px; }
+
+/* folded: one card, two lines — the rest waits behind the chevron */
+.vw.compact .hud ~ .hud, .vw.compact .hud-ctx, .vw.compact .hud-sub, .vw.compact .hud img, .vw.compact .hud-draft, .vw.compact .hud-actions { display: none; }
+.vw.compact .hud-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vw.compact .hud:has(.hud-cue) .hud-text { -webkit-line-clamp: 1; }
+.vw.compact .hud-cue { display: block; font-size: 11.5px; line-height: 15px; color: var(--t2); margin-top: 1px; }
+.vw.compact .hud-cue kbd { font-size: 10.5px; padding: 0 4px; }
+.vw.compact.has-hud.has-voice .vw-hud { display: none; }
+.vw.compact.has-hud.has-voice .vw-voice { margin: 0; padding: 0; box-shadow: none; }

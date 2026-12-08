@@ -107,7 +107,10 @@ async function popOut() {
     return;
   }
   try {
-    pipWin = await window.documentPictureInPicture.requestWindow({ width: 400, height: Math.min(760, screen.availHeight - 80), disallowReturnToOpener: false });
+    // A small pill, not the whole panel. The first time, ignore the bigger size
+    // Chrome may remember from older versions; after that keep wherever the user put it.
+    pipWin = await window.documentPictureInPicture.requestWindow({ ...UI.PIP_SIZE, disallowReturnToOpener: false, preferInitialWindowPlacement: !state.settings.pipPill });
+    if (!state.settings.pipPill) saveSettings({ pipPill: true });
   } catch (e) { UI.toast(L('Không mở được cửa sổ nổi: ', "Couldn't open the floating window: ") + e.message); return; }
   const doc = pipWin.document;
   doc.title = 'ViSO';
@@ -121,19 +124,21 @@ async function popOut() {
   doc.body.appendChild(shell);
   appEl.classList.add('popped');
   const note = document.createElement('div'); note.className = 'popped-note'; note.id = 'poppedNote';
-  note.innerHTML = `<b>${L('ViSO đang nổi trên mọi cửa sổ.', 'ViSO is floating above your windows.')}</b><div class="muted" style="margin-top:4px">${L('Kéo cửa sổ nhỏ vào mép phải màn hình. Đóng nó để đưa ViSO về đây.', 'Drag the small window to the right edge. Close it to bring ViSO back here.')}</div>`;
+  note.innerHTML = `<b>${L('ViSO đang nổi trên mọi cửa sổ.', 'ViSO is floating above your windows.')}</b><div class="muted" style="margin-top:4px">${L('Kéo thanh trên cùng của nó để đặt ở đâu cũng được. Đóng nó để đưa ViSO về đây.', 'Drag its top bar to put it anywhere. Close it to bring ViSO back here.')}</div>`;
   document.body.appendChild(note);
   pipWin.addEventListener('keydown', onKeyDown, true);
   pipWin.addEventListener('keyup', onKeyUp, true);
-  pipWin.addEventListener('pagehide', () => {
+  const win = pipWin;
+  win.addEventListener('pagehide', () => {
     appEl.appendChild(visoRoot);
     appEl.classList.remove('popped');
     document.getElementById('poppedNote')?.remove();
     pipWin = null;
+    UI.exitPip();
     UI.renderDesktopHome();
   });
+  UI.enterPip(win);
   UI.renderDesktopHome();
-  if (!screenShared() && state.settings.mode === 'desktop') UI.toast(L('Mẹo: bấm “Chia sẻ màn hình” để ViSO hiểu bạn đang làm gì.', 'Tip: press “Share screen” so ViSO understands what you are doing.'), { ms: 5000 });
 }
 
 // ---------------------------------------------------------------------------
@@ -157,6 +162,8 @@ function onKeyDown(e) {
     if (UI.hudVisible()) { UI.dismissHUD(); clearPending(); return; }
     return;
   }
+  // Enter uses a waiting draft even when its box is folded away
+  if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && hasPendingConfirm() && !typingIn(e.target)) { e.preventDefault(); onDraft('insert', UI.draftText()); return; }
   if (e.altKey && e.code === 'KeyP') { e.preventDefault(); popOut(); return; }
   if (e.key === '/' && !typingIn(e.target) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); UI.focusComposer(); }
 }
