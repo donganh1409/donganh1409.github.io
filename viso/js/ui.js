@@ -1,4 +1,4 @@
-// ViSO UI: edge panel, Orb, HUD (Dynamic Island), capture overlay, modals.
+// ViSO UI: side panel, floating dot (widget.js), Orb, HUD, capture overlay, modals.
 // Elements are created once and kept by reference so the whole ViSO root can
 // move into the always-on-top Picture-in-Picture window and keep working.
 
@@ -11,6 +11,7 @@ import { suggestionsFor, insights, kindLabel, openSource, snooze, buildBrief } f
 import { PROVIDERS, aiReady, testKey } from './llm.js';
 import { listVoices, sttSupported, speak } from './voice.js';
 import * as G from './google.js';
+import * as W from './widget.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => refs[id];
@@ -24,9 +25,9 @@ export const hotkeyLabel = () => (isMac ? '⌥ Space' : 'Ctrl + Space');
 
 export function initUI(handlers) {
   H = handlers;
-  for (const id of ['app', 'panel', 'edge', 'edgeTab', 'hudWrap', 'orbWrap', 'orb', 'orbTranscript', 'orbState', 'captureOverlay', 'captureRect', 'captureHint', 'captureFrame', 'toasts', 'modalRoot', 'workspace', 'desktopHome', 'visoRoot', 'mbClock', 'pillScreen', 'pillGoogle', 'pillAI', 'modeWorkspace', 'modeDesktop', 'mbHelp']) refs[id] = document.getElementById(id);
+  for (const id of ['app', 'panel', 'edge', 'hudWrap', 'orbWrap', 'orb', 'orbTranscript', 'orbState', 'captureOverlay', 'captureRect', 'captureHint', 'captureFrame', 'toasts', 'modalRoot', 'workspace', 'desktopHome', 'visoRoot', 'mbClock', 'pillScreen', 'pillGoogle', 'pillAI', 'modeWorkspace', 'modeDesktop', 'mbHelp']) refs[id] = document.getElementById(id);
   buildPanel();
-  $('edgeTab').addEventListener('click', () => setPanel(true));
+  W.initWidget({ talk: () => H.talk(), openPanel: () => setPanel(true), popOut: () => H.popOut(), panelOpen });
   $('modeWorkspace').addEventListener('click', () => H.setMode('workspace'));
   $('modeDesktop').addEventListener('click', () => H.setMode('desktop'));
   $('pillScreen').addEventListener('click', () => H.shareScreen());
@@ -47,6 +48,7 @@ export function initUI(handlers) {
 // ---------------------------------------------------------------------------
 export function setPanel(open) {
   $('app').classList.toggle('panel-closed', !open);
+  W.sync();
   if (open) setTimeout(() => refs.input?.focus({ preventScroll: true }), 300);
 }
 export function panelOpen() { return !$('app').classList.contains('panel-closed'); }
@@ -124,7 +126,7 @@ export function rerenderAll() {
   refs.input.placeholder = L('Nhập điều bạn cần', 'Type what you need');
   refs.pPip.title = L('Nổi trên mọi cửa sổ', 'Float above all windows');
   refs.pSettings.title = L('Cài đặt', 'Settings');
-  refs.pClose.title = L('Thu gọn vào mép', 'Tuck into the edge');
+  refs.pClose.title = L('Thu gọn thành chấm nổi', 'Shrink to the floating dot');
   refs.langToggle.title = L('Ngôn ngữ nói', 'Speaking language');
   refs.mic.title = L('Nói', 'Talk');
   renderGreeting(); renderTalk(); renderContext(); renderLibrary(); renderChrome(); renderDesktopHome(); scheduleInsights();
@@ -386,30 +388,38 @@ export function openTarget(o) {
 // ---------------------------------------------------------------------------
 // Orb
 export function showOrb(mode, lang) {
+  if (W.active()) { $('orbWrap').hidden = true; W.voice(mode, lang); return; }
   const w = $('orbWrap');
   w.hidden = false;
   w.className = `orb-wrap ${mode}`;
   const label = { listening: L('Đang nghe…', 'Listening…'), thinking: L('Đang hiểu…', 'Thinking…'), speaking: L('ViSO đang nói', 'Speaking'), followup: L('Còn gì nữa không?', 'Anything else?') }[mode] || '';
   $('orbState').innerHTML = `<span id="orbLabel">${esc(label)}</span><span class="lang">${(lang || state.settings.voiceLang).toUpperCase()}</span>${mode === 'listening' || mode === 'followup' ? '<kbd>esc</kbd>' : ''}`;
 }
-export function setOrbLabel(text) { const l = $('orbState').querySelector('#orbLabel'); if (l) l.textContent = text; }
-export function setOrbLevel(l) { $('orb').style.setProperty('--lvl', l.toFixed(3)); }
+export function setOrbLabel(text) { const l = $('orbState').querySelector('#orbLabel'); if (l) l.textContent = text; W.voiceLabel(text); }
+export function setOrbLevel(l) { $('orb').style.setProperty('--lvl', l.toFixed(3)); W.level(l); }
 export function setTranscript(text, interim = '') {
   $('orbTranscript').innerHTML = text || interim ? `${esc(text)}${interim ? ` <span class="interim">${esc(interim)}</span>` : ''}` : '';
+  W.voiceText(text, interim);
 }
-export function hideOrb() { $('orbWrap').hidden = true; setTranscript(''); setOrbLevel(0); }
+export function hideOrb() { $('orbWrap').hidden = true; setTranscript(''); setOrbLevel(0); W.voiceEnd(); }
 
 // ---------------------------------------------------------------------------
 // HUD — drops from the top, says one line, gets out of the way after 1.5s.
 let hudTimer = 0;
+// The HUD lands beside the floating dot when ViSO is floating or the panel is
+// closed, and drops from the top of the screen otherwise.
+const hudHost = () => (W.active() ? W.hudEl() : $('hudWrap'));
+const allHuds = () => [...$('hudWrap').querySelectorAll('.hud'), ...W.hudEl().querySelectorAll('.hud')];
 export function dismissHUD() {
   clearTimeout(hudTimer);
-  $('hudWrap').querySelectorAll('.hud').forEach((h) => { h.classList.add('out'); setTimeout(() => h.remove(), 340); });
+  allHuds().forEach((h) => { h.classList.add('out'); setTimeout(() => h.remove(), 340); });
 }
+/** Text in the open draft box, so Enter can use it from anywhere. */
+export function draftText() { const t = allHuds().map((h) => h.querySelector('.hud-draft')).find(Boolean); return t ? t.value : undefined; }
 const QUIET_ICONS = ['help', 'eye', 'mail', 'memory', 'chat', 'wave', 'brief', 'sun', 'cal', 'drive', 'alert'];
 export function showHUD(results, { onDraft } = {}) {
   dismissHUD();
-  const wrap = $('hudWrap');
+  const wrap = hudHost();
   const shown = results.filter((r) => r.hud && !r.silent);
   if (!shown.length) return;
   const keep = shown.some((r) => r.keepOpen || r.draft || r.followUp || r.list?.length);
@@ -420,10 +430,11 @@ export function showHUD(results, { onDraft } = {}) {
   const lead = shown[0];
   const cls = shown.some((r) => !r.ok) ? 'fail' : shown.some((r) => r.warn) ? 'warn' : (lead.draft || QUIET_ICONS.includes(lead.icon)) ? 'info' : '';
   h.className = `hud ${cls}`;
+  if (keep) h.dataset.keep = '1';
   const draft = shown.find((r) => r.draft);
   const body = shown.map((r) => `<div class="hud-text">${esc(r.hud)}</div>${r.ctxTag ? `<div class="hud-ctx">${I.link}<span>${esc(r.chip || r.ctxTag.replace(/^\s*\[[^:]*:\s*|\]\s*$/g, ''))}</span></div>` : ''}${r.sub ? `<div class="hud-sub">${esc(r.sub.slice(0, 600))}</div>` : ''}${r.thumb ? `<img src="${r.thumb}" alt="">` : ''}${r.list?.length ? `<div class="hud-sub">${r.list.slice(0, 5).map((x) => '• ' + esc(x.title) + (x.sub ? ` — <span class="muted">${esc(x.sub)}</span>` : '')).join('<br>')}</div>` : ''}`).join('');
   h.innerHTML = `<span class="hud-ico">${iconFor(lead.ok ? (lead.icon || 'check') : 'alert')}</span><div class="hud-main">${body}
-    ${draft ? `<textarea class="hud-draft" id="hudDraft" spellcheck="false">${esc(draft.draft.text)}</textarea>
+    ${draft ? `<div class="hud-cue"><kbd>↩</kbd> ${L('dùng', 'use')} · <kbd>esc</kbd> ${L('bỏ', 'discard')}</div><textarea class="hud-draft" id="hudDraft" spellcheck="false">${esc(draft.draft.text)}</textarea>
       <div class="hud-actions"><button class="btn btn-accent" data-d="insert">${L('Dùng bản nháp', 'Use draft')} <kbd>↩</kbd></button>
       ${state.settings.googleConnected ? `<button class="btn btn-line" data-d="gmail">${L('Nháp trong Gmail', 'Draft in Gmail')} <kbd>⇧↩</kbd></button><button class="btn btn-line" data-d="send">${L('Gửi', 'Send')} <kbd>${isMac ? '⌘↩' : 'Ctrl ↩'}</kbd></button>` : ''}
       <button class="btn btn-line" data-d="discard">${L('Huỷ', 'Discard')} <kbd>esc</kbd></button></div>` : ''}
@@ -453,23 +464,28 @@ export function showHUD(results, { onDraft } = {}) {
 }
 export function showReminderHUD(it, { onDone, onSnooze }) {
   dismissHUD();
-  const h = document.createElement('div'); h.className = 'hud info';
+  const h = document.createElement('div'); h.className = 'hud info'; h.dataset.keep = '1';
   h.innerHTML = `<span class="hud-ico">${I.bell}</span><div class="hud-main"><div class="hud-text">${L('Nhắc bạn', 'Reminder')}: ${esc(it.text)}</div>${it.source?.label ? `<span class="ctx-chip">${I.link}${esc(it.source.label)}</span>` : ''}
     <div class="hud-actions"><button class="btn btn-accent btn-sm" data-r="done">${L('Xong', 'Done')}</button><button class="btn btn-line btn-sm" data-r="snooze">${L('10 phút nữa', 'In 10 min')}</button>${it.source ? `<button class="btn btn-line btn-sm" data-r="open">${L('Mở nguồn', 'Open source')}</button>` : ''}</div></div>`;
-  $('hudWrap').appendChild(h);
+  hudHost().appendChild(h);
   h.querySelector('[data-r=done]').addEventListener('click', () => { onDone(); dismissHUD(); });
   h.querySelector('[data-r=snooze]').addEventListener('click', () => { onSnooze(); dismissHUD(); });
   h.querySelector('[data-r=open]')?.addEventListener('click', () => { openSource(it.source); dismissHUD(); });
 }
 export function showUndoSend(text, ms, onCancel) {
   dismissHUD();
-  const h = document.createElement('div'); h.className = 'hud info';
+  const h = document.createElement('div'); h.className = 'hud info'; h.dataset.keep = '1';
   h.innerHTML = `<span class="hud-ico">${I.send}</span><div class="hud-main"><div class="hud-text">${esc(text)}</div><div class="hud-actions"><button class="btn btn-line btn-sm" id="undoSend">${L('Rút lại', 'Undo send')}</button></div><div class="hud-timer" style="animation-duration:${ms}ms"></div></div>`;
-  $('hudWrap').appendChild(h);
+  hudHost().appendChild(h);
   h.querySelector('#undoSend').addEventListener('click', () => onCancel());
   return () => h.remove();
 }
-export function hudVisible() { return !!$('hudWrap').querySelector('.hud:not(.out)'); }
+export function hudVisible() { return allHuds().some((h) => !h.classList.contains('out')); }
+
+// The always-on-top window shows only the floating pill.
+export function enterPip(win) { W.enterPip(win); }
+export function exitPip() { W.exitPip(); }
+export const PIP_SIZE = { width: W.PIP_W, height: W.PIP_H };
 
 // ---------------------------------------------------------------------------
 // Capture overlay (Master Prompt "Capture State"): dim, draw a box around "this".
@@ -505,6 +521,11 @@ export function hideOverlay() { const o = $('captureOverlay'); o.hidden = true; 
 
 // ---------------------------------------------------------------------------
 export function toast(text, { undo, ms = 3200 } = {}) {
+  if (W.inPip()) {
+    if (allHuds().some((h) => !h.classList.contains('out') && h.querySelector('.hud-draft, [data-r]'))) return;
+    showHUD([{ ok: true, icon: 'help', hud: text }]);
+    return;
+  }
   const t = document.createElement('div'); t.className = 'toast';
   t.innerHTML = `<span>${esc(text)}</span>${undo ? `<button class="btn btn-sm">${L('Hoàn tác', 'Undo')}</button>` : ''}`;
   if (undo) t.querySelector('button').addEventListener('click', () => { undo(); t.remove(); });
@@ -667,7 +688,7 @@ export function openOnboarding() {
   const back = modal(L('Chào mừng tới ViSO Beta', 'Welcome to ViSO Beta'), '');
   const body = back.querySelector('#mBody');
   const steps = [
-    () => `<div class="onb-step"><div class="onb-art"><img src="assets/logo.png" alt=""><div><h2>Say it. Stay where you are.</h2><p class="muted">${L('ViSO là đồng nghiệp ở mép phải màn hình. Bạn nói (Việt hoặc Anh), ViSO hiểu bạn đang xem gì và làm luôn — bạn không phải rời chỗ đang làm.', 'ViSO is a coworker at the right edge of your screen. Speak Vietnamese or English; ViSO understands what you are looking at and acts — you never leave your work.')}</p></div></div>
+    () => `<div class="onb-step"><div class="onb-art"><img src="assets/logo.png" alt=""><div><h2>Say it. Stay where you are.</h2><p class="muted">${L('ViSO là một chấm đen nhỏ nổi trên màn hình, kéo đi đâu cũng được. Bạn nói (Việt hoặc Anh), ViSO hiểu bạn đang xem gì và làm luôn — bạn không phải rời chỗ đang làm.', 'ViSO is a small black dot floating on your screen — drag it anywhere. Speak Vietnamese or English; ViSO understands what you are looking at and acts — you never leave your work.')}</p></div></div>
       <div class="grid2"><div class="field"><label>${L('Mình gọi bạn là gì?', 'What should I call you?')}</label><input type="text" id="oName" value="${esc(S().name)}" placeholder="${L('Tên bạn', 'Your name')}"></div>
       <div class="field"><label>${L('Ngôn ngữ chính', 'Main language')}</label><select id="oLang"><option value="vi" ${S().voiceLang === 'vi' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${S().voiceLang === 'en' ? 'selected' : ''}>English</option></select></div></div></div>`,
     () => `<div class="onb-step"><h3>${L('Cho ViSO nghe bạn', 'Let ViSO hear you')}</h3><p class="muted">${L('ViSO chỉ nghe khi bạn gọi: nhấn phím tắt, bấm Orb, hoặc (nếu bật) nói “Hey ViSO”.', 'ViSO only listens when you call it: hotkey, the Orb, or (if enabled) “Hey ViSO”.')}</p>
@@ -677,7 +698,7 @@ export function openOnboarding() {
     () => `<div class="onb-step"><h3>${L('Thắng lợi đầu tiên — dưới 3 phút', 'Your first win — under 3 minutes')}</h3><p class="muted">${L('Email của Khang đang mở trong Không gian thử. Nhấn', 'Khang\'s email is open in the Workspace. Press')} <kbd>${hotkeyLabel()}</kbd> ${L('hoặc bấm Orb rồi nói:', 'or tap the Orb and say:')}</p>
       <div class="try-line">“${L('Nhắc tôi kiểm tra điều khoản thanh toán này thứ Sáu lúc 2 giờ chiều', 'Remind me to check this payment clause on Friday at 2 PM')}”</div>
       <p class="muted">${L('Rồi thử: bôi đen một đoạn trong Tài liệu → “Lưu đoạn này vào ghi chú luận văn”; mở email của Minh Anh → “Trả lời là tôi đồng ý và sẽ gửi trước 5 giờ”.', 'Then: highlight a paragraph in Reader → “Save this to my thesis notes”; open Minh Anh\'s email → “Reply that I agree and will send it by 5”.')}</p>
-      <div class="box"><p>${L('Dùng thật trên máy: chuyển sang “Dùng trên máy” → “Nổi trên mọi cửa sổ” để ViSO luôn ở mép màn hình, “Chia sẻ màn hình” để ViSO hiểu ngữ cảnh, “Kết nối Google” cho Gmail/Lịch/Drive.', 'Real use: switch to “My desktop” → “Float above all windows” keeps ViSO at the screen edge, “Share screen” gives it context, “Connect Google” for Gmail/Calendar/Drive.')}</p></div></div>`,
+      <div class="box"><p>${L('Dùng thật trên máy: chuyển sang “Dùng trên máy” → “Nổi trên mọi cửa sổ” để ViSO thành một thanh nhỏ luôn nằm trên cùng, “Chia sẻ màn hình” để ViSO hiểu ngữ cảnh, “Kết nối Google” cho Gmail/Lịch/Drive.', 'Real use: switch to “My desktop” → “Float above all windows” turns ViSO into a small always-on-top pill, “Share screen” gives it context, “Connect Google” for Gmail/Calendar/Drive.')}</p></div></div>`,
   ];
   const render = () => {
     body.innerHTML = steps[step]() + `<div class="row" style="justify-content:space-between;margin-top:6px"><div class="onb-dots">${steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div><div class="row">${step ? `<button class="btn btn-line" id="oBack">${L('Quay lại', 'Back')}</button>` : ''}<button class="btn btn-accent" id="oNext">${step === steps.length - 1 ? L('Bắt đầu', 'Start') : L('Tiếp', 'Next')}</button></div></div>`;
@@ -710,7 +731,7 @@ export function renderDesktopHome() {
   el.innerHTML = `<div class="dh-hero"><h1>Say it.<br><span>Stay where you are.</span></h1>
     <p>${L('Dùng ViSO thật trên máy tính: ViSO nổi ở mép màn hình trên mọi ứng dụng, nhìn thấy màn hình bạn chia sẻ, nhớ mọi thứ bạn giao, và mượn quyền Gmail · Lịch · Drive khi bạn cho phép.', 'Use ViSO for real: it floats at the edge of your screen above every app, sees the screen you share, remembers what you delegate, and borrows Gmail · Calendar · Drive when you allow it.')}</p></div>
     <div class="dh-steps">
-      <div class="dh-step ${pip ? 'done' : ''}"><span class="n">${pip ? L('Đã bật', 'On') : '1'}</span><h3>${L('Nổi trên mọi cửa sổ', 'Float above all windows')}</h3><p>${L('Mở ViSO thành cửa sổ nhỏ luôn nằm trên cùng (Chrome/Edge). Kéo nó vào mép phải — trình duyệt sẽ nhớ vị trí.', 'Opens ViSO as a small always-on-top window (Chrome/Edge). Drag it to the right edge — the browser remembers.')}</p><button class="btn btn-accent" data-a="pip">${pip ? L('Đang nổi', 'Floating') : L('Bật ViSO nổi', 'Pop out ViSO')}</button></div>
+      <div class="dh-step ${pip ? 'done' : ''}"><span class="n">${pip ? L('Đã bật', 'On') : '1'}</span><h3>${L('Nổi trên mọi cửa sổ', 'Float above all windows')}</h3><p>${L('ViSO thu lại thành một thanh nhỏ luôn nằm trên cùng (Chrome/Edge). Kéo thanh tiêu đề của nó để đặt ở đâu cũng được.', 'ViSO shrinks to a small always-on-top pill (Chrome/Edge). Drag its title bar to put it anywhere.')}</p><button class="btn btn-accent" data-a="pip">${pip ? L('Đang nổi', 'Floating') : L('Bật ViSO nổi', 'Pop out ViSO')}</button></div>
       <div class="dh-step ${screen ? 'done' : ''}"><span class="n">${screen ? L('Đang chia sẻ', 'Sharing') : '2'}</span><h3>${L('Cho ViSO thấy màn hình', 'Let ViSO see your screen')}</h3><p>${L('Chọn “Toàn màn hình”. ViSO chỉ đọc khung hình lúc bạn gọi nó, để hiểu “cái này”, email đang mở, trang đang đọc.', 'Pick “Entire screen”. ViSO only reads a frame when you summon it, to understand “this”, the open email, the page you read.')}</p><button class="btn ${screen ? 'btn-line' : 'btn-accent'}" data-a="screen">${screen ? L('Dừng chia sẻ', 'Stop sharing') : L('Chia sẻ màn hình', 'Share screen')}</button></div>
       <div class="dh-step ${state.settings.googleConnected ? 'done' : ''}"><span class="n">${state.settings.googleConnected ? L('Đã kết nối', 'Connected') : '3'}</span><h3>${L('Mượn quyền Gmail · Lịch · Drive', 'Borrow Gmail · Calendar · Drive')}</h3><p>${L('Để hỏi “Minh trả lời chưa?”, tạo bản nháp trong thread, thêm lịch, tìm file. Bạn duyệt trên màn hình của Google.', 'To ask “did Minh reply?”, draft in the thread, add events, find files. You approve on Google\'s own screen.')}</p><button class="btn ${state.settings.googleConnected ? 'btn-line' : 'btn-accent'}" data-a="google">${state.settings.googleConnected ? L('Đã kết nối', 'Connected') : L('Kết nối Google', 'Connect Google')}</button></div>
       <div class="dh-step ${aiReady() ? 'done' : ''}"><span class="n">${aiReady() ? L('Đã bật', 'On') : '4'}</span><h3>${L('Tuỳ chọn: thêm AI', 'Optional: add AI')}</h3><p>${L('Bản nháp tự nhiên hơn, hiểu ảnh màn hình, tóm tắt. Không có AI vẫn dùng đủ use case cốt lõi.', 'More natural drafts, screenshot understanding, summaries. Core use cases work without it.')}</p><button class="btn btn-line" data-a="ai">${aiReady() ? PROVIDERS[state.settings.aiProvider].label : L('Thêm khoá AI', 'Add an AI key')}</button></div>
